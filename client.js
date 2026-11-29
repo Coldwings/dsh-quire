@@ -29,6 +29,7 @@ window.__ModuleLoader__.load({
         results: '结果',
         noResults: '还没有结果',
         noResultsHint: '发起一个请求。执行者会用 present_result 工具发布一张可交互页面。',
+        resultsElsewhere: '其他工作区有结果：{workspace}，可在上方切换。',
         openSession: '打开会话',
         followUp: '继续追问',
         followUpPlaceholder: '针对这页提问，或描述你想要的修改……',
@@ -61,6 +62,7 @@ window.__ModuleLoader__.load({
         results: 'Results',
         noResults: 'No results yet',
         noResultsHint: 'Start a request. The agent will publish an interactive page with the present_result tool.',
+        resultsElsewhere: 'Results are available in {workspace}; switch workspaces above.',
         openSession: 'Open session',
         followUp: 'Follow up',
         followUpPlaceholder: 'Ask a question about this page, or describe the change you want…',
@@ -226,7 +228,11 @@ window.__ModuleLoader__.load({
               setError('')
               setWorkspaceId(current => {
                 const workspaces = Array.isArray(next?.workspaces) ? next.workspaces : []
-                return workspaces.some(item => item.id === current) ? current : (workspaces[0]?.id || '')
+                if (workspaces.some(item => item.id === current)) return current
+                const newest = Array.isArray(next?.results)
+                  ? next.results.find(item => workspaces.some(workspace => workspace.id === item.workspaceId))
+                  : undefined
+                return newest?.workspaceId || workspaces[0]?.id || ''
               })
             } catch (failure) {
               if (alive) setError(failure instanceof Error ? failure.message : String(failure))
@@ -297,6 +303,15 @@ window.__ModuleLoader__.load({
 
         const workspaces = state?.workspaces || []
         const results = (state?.results || []).filter(item => item.workspaceId === workspaceId)
+        const resultCounts = useMemo(() => {
+          const counts = new Map()
+          for (const item of state?.results || []) {
+            counts.set(item.workspaceId, (counts.get(item.workspaceId) || 0) + 1)
+          }
+          return counts
+        }, [state])
+        const resultsElsewhere = (state?.results || [])
+          .find(item => item.workspaceId !== workspaceId)?.workspaceTitle
         const sessionStates = state?.sessions || []
         const pendingForWorkspace = (state?.requests || [])
           .filter(item => item.workspaceId === workspaceId
@@ -415,7 +430,10 @@ window.__ModuleLoader__.load({
                       'aria-label': t('workspace'),
                       onChange: event => chooseWorkspace(event.target.value),
                     }, workspaces.map(workspace =>
-                      h('option', { key: workspace.id, value: workspace.id }, workspace.title))),
+                      h('option', { key: workspace.id, value: workspace.id },
+                        (resultCounts.get(workspace.id) || 0) > 0
+                          ? `${workspace.title} (${resultCounts.get(workspace.id)})`
+                          : workspace.title))),
                   ),
                 h('textarea', {
                   className: 'quire-textarea',
@@ -454,7 +472,9 @@ window.__ModuleLoader__.load({
                 results.length === 0 && pendingForWorkspace.length === 0
                   ? h('div', { className: 'quire-empty' },
                     h('h2', null, t('noResults')),
-                    h('p', null, t('noResultsHint')),
+                    h('p', null, resultsElsewhere
+                      ? t('resultsElsewhere').replace('{workspace}', resultsElsewhere)
+                      : t('noResultsHint')),
                   )
                   : results.map(item =>
                     h('button', {

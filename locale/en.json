@@ -14,6 +14,7 @@
   "results": "Results",
   "noResults": "No results yet",
   "noResultsHint": "Start a request. The agent will publish an interactive page with the present_result tool.",
+  "resultsElsewhere": "Results are available in {workspace}; switch workspaces above.",
   "openSession": "Open session",
   "followUp": "Follow up",
   "followUpPlaceholder": "Ask a question about this page, or describe the change you want…",
