@@ -33,6 +33,7 @@ Current agent UIs are mostly conversational CLIs or TUIs: the user types, the mo
 - **Interactive results.** Pages can call `host.select(label, data)`, `host.ask(question, data)`, and `host.action(id, payload)`.
 - **Contextual follow-up.** A selection or action becomes structured context for the next prompt to the same session.
 - **Result index.** Each workspace keeps its results under `.quire/`; the panel aggregates them across registered workspaces.
+- **Constrained executors.** A task session created from the panel is restricted to the `present_result` tool; it cannot edit the workspace or run commands.
 
 ## Install
 
