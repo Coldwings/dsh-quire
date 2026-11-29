@@ -212,7 +212,6 @@ window.__ModuleLoader__.load({
         const [documentText, setDocumentText] = useState('')
         const [context, setContext] = useState(null)
         const [draft, setDraft] = useState('')
-        const [pending, setPending] = useState([])
         const iframeRef = useRef(null)
         const draftRef = useRef(null)
 
@@ -248,12 +247,6 @@ window.__ModuleLoader__.load({
             // Local state is a convenience only.
           }
         }, [workspaceId])
-
-        useEffect(() => {
-          if (!state) return
-          setPending(current => current.filter(item =>
-            !(state.results || []).some(result => result.sessionId === item.sessionId)))
-        }, [state])
 
         const openResult = useCallback(async (record) => {
           setSelected(record)
@@ -305,8 +298,9 @@ window.__ModuleLoader__.load({
         const workspaces = state?.workspaces || []
         const results = (state?.results || []).filter(item => item.workspaceId === workspaceId)
         const sessionStates = state?.sessions || []
-        const pendingForWorkspace = pending
-          .filter(item => item.workspaceId === workspaceId)
+        const pendingForWorkspace = (state?.requests || [])
+          .filter(item => item.workspaceId === workspaceId
+            && !results.some(result => result.sessionId === item.sessionId))
           .map(item => {
             const session = sessionStates.find(entry => entry.sessionId === item.sessionId)
             return {
@@ -323,9 +317,6 @@ window.__ModuleLoader__.load({
           setError('')
           try {
             const value = await rpc('create', { workspaceId, text })
-            setPending(current => [{
-              sessionId: value.sessionId, text, workspaceId, at: Date.now(),
-            }, ...current])
             setRequest('')
             setStatus(t('requestStarted'))
           } catch (failure) {
@@ -451,18 +442,13 @@ window.__ModuleLoader__.load({
               ),
               h('div', { className: 'quire-list-head' },
                 h('span', null, t('results')),
-                h('span', null, String(results.length)),
+                h('span', null, String(results.length + pendingForWorkspace.length)),
               ),
               h('div', { className: 'quire-list' },
                 pendingForWorkspace.map(item =>
-                  h('div', { className: 'quire-pending', key: `pending-${item.sessionId}` },
+                  h('div', { className: 'quire-pending', key: `pending-${item.id}` },
                     h('span', { className: 'quire-card-title' }, item.text),
                     h('span', { className: 'quire-card-meta' }, item.finished ? t('noResult') : t('running')),
-                    h('button', {
-                      type: 'button',
-                      'aria-label': t('dismiss'),
-                      onClick: () => setPending(current => current.filter(entry => entry.sessionId !== item.sessionId)),
-                    }, '×'),
                   ),
                 ),
                 results.length === 0 && pendingForWorkspace.length === 0

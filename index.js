@@ -135,6 +135,15 @@ function cleanResults(value) {
     && typeof record.sessionId === 'string')
 }
 
+function cleanRequests(value) {
+  if (!Array.isArray(value)) return []
+  return value.filter(record => record !== null && typeof record === 'object'
+    && typeof record.id === 'string'
+    && typeof record.sessionId === 'string'
+    && typeof record.text === 'string'
+    && typeof record.createdAt === 'number')
+}
+
 export function apply(ctx) {
   /** Serialize index read/modify/write per workspace. */
   const indexQueues = new Map()
@@ -143,10 +152,14 @@ export function apply(ctx) {
     try {
       const raw = await readFile(indexPath(workspacePath), 'utf8')
       const parsed = JSON.parse(raw)
-      return { version: 1, results: cleanResults(parsed && parsed.results) }
+      return {
+        version: 1,
+        results: cleanResults(parsed && parsed.results),
+        requests: cleanRequests(parsed && parsed.requests),
+      }
     } catch (error) {
-      if (error && error.code === 'ENOENT') return { version: 1, results: [] }
-      return { version: 1, results: [] }
+      if (error && error.code === 'ENOENT') return { version: 1, results: [], requests: [] }
+      return { version: 1, results: [], requests: [] }
     }
   }
 
@@ -154,7 +167,11 @@ export function apply(ctx) {
     const target = indexPath(workspacePath)
     await mkdir(dirname(target), { recursive: true })
     const temporary = `${target}.${process.pid}.${randomUUID()}.tmp`
-    await writeFile(temporary, JSON.stringify({ version: 1, results: index.results }, null, 2), 'utf8')
+    await writeFile(temporary, JSON.stringify({
+      version: 1,
+      results: index.results,
+      requests: index.requests,
+    }, null, 2), 'utf8')
     await rename(temporary, target)
   }
 
@@ -293,6 +310,8 @@ export function apply(ctx) {
       '',
       'Deliver the result with the `present_result` tool: one self-contained, interactive HTML page.',
       'Rules:',
+      '- This is a presentation task, not a coding task. `present_result` is your only tool for this request.',
+      '- Do not inspect or edit the workspace, do not run commands, and do not use subagents.',
       '- Inline CSS, JavaScript, SVG, or canvas only; no external URLs, fonts, scripts, or network requests.',
       '- Mobile-first; at least 320px wide; do not set a fixed full-screen height.',
       '- Call `host.select(label, data)` when the user makes a meaningful selection, `host.ask(question, data)` to prefill a follow-up, and `host.action(id, payload)` to request a host action. These are optional, but they make the page useful.',
@@ -320,13 +339,18 @@ export function apply(ctx) {
       path: workspace.path,
     }))
     const results = []
+    const requests = []
     for (const workspace of workspaces) {
       const index = await readIndex(workspace.path)
       for (const record of index.results) {
         results.push({ ...record, workspaceTitle: workspace.title })
       }
+      for (const request of index.requests) {
+        requests.push({ ...request, workspaceTitle: workspace.title })
+      }
     }
     results.sort((left, right) => (right.createdAt || 0) - (left.createdAt || 0))
+    requests.sort((left, right) => (right.createdAt || 0) - (left.createdAt || 0))
     let sessions = []
     try {
       const listed = await ctx.sessionController.list({}, AbortSignal.timeout(2000))
@@ -340,7 +364,12 @@ export function apply(ctx) {
     } catch {
       sessions = []
     }
-    return { workspaces, results: results.slice(0, MAX_RESULTS), sessions }
+    return {
+      workspaces,
+      results: results.slice(0, MAX_RESULTS),
+      requests: requests.slice(0, 100),
+      sessions,
+    }
   }
 
   async function createRequest(payload) {
@@ -352,6 +381,14 @@ export function apply(ctx) {
     if (workspace === undefined) throw new Error('workspace not found')
     const created = await ctx.sessionController.create({ workspaceId: workspace.id })
     const sessionId = created.sessionId
+    const resolved = await ctx.sessionController.resolveAgent(sessionId)
+    if (resolved && 'agent' in resolved) {
+      try {
+        resolved.agent.ctx.tools.restrict({ allow: ['present_result'] })
+      } catch {
+        // The prompt still asks the agent to use only present_result.
+      }
+    }
     try {
       await ctx.sessionController.rename({ sessionId, title: text.replace(/\s+/g, ' ').slice(0, 80) })
     } catch {
@@ -363,18 +400,31 @@ export function apply(ctx) {
       mode: 'queue',
       content: [{ type: 'text', text: buildRequestPrompt(text, workspace) }],
     }, AbortSignal.timeout(30_000))
+    await withIndex(workspace.path, async () => {
+      const index = await readIndex(workspace.path)
+      index.requests.unshift({
+        id: randomUUID(),
+        sessionId,
+        workspaceId: workspace.id,
+        text,
+        createdAt: Date.now(),
+      })
+      index.requests = index.requests.slice(0, 100)
+      await writeIndex(workspace.path, index)
+    })
     return { sessionId }
   }
 
   async function followup(payload) {
     const sessionId = typeof payload?.sessionId === 'string' ? payload.sessionId : ''
     const text = typeof payload?.text === 'string' ? payload.text.trim() : ''
+    const mode = payload?.mode === 'steer' ? 'steer' : 'queue'
     if (sessionId.length === 0) throw new Error('sessionId is required')
     if (text.length === 0 || text.length > MAX_PROMPT) throw new Error(`follow-up text must be 1-${MAX_PROMPT} characters`)
     await ctx.sessionController.prompt({
       requestId: randomUUID(),
       sessionId,
-      mode: 'queue',
+      mode,
       content: [{ type: 'text', text: buildFollowupPrompt(text, payload?.context) }],
     }, AbortSignal.timeout(30_000))
     return { accepted: true }

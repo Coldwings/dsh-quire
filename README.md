@@ -8,6 +8,14 @@ You start a request from one panel, the agent works in a normal DSH session, and
 
 The project is an early prototype. The design and APIs will change.
 
+## Project status
+
+- **Working name:** Quire (`dsh-quire`); Chinese subtitle: 页集.
+- **Version:** `0.1.0` prototype, not published.
+- **License:** MIT (see `LICENSE`).
+- **Repository:** not published yet. `repository`, `homepage`, and `bugs` are intentionally omitted until the maintainer creates the GitHub repository.
+- **Compatibility:** built against DeepSeek Harness `0.2.3-alpha.3`; `engines.dsh` currently allows the `0.2.x` line.
+
 ## Why
 
 Current agent UIs are mostly conversational CLIs or TUIs: the user types, the model answers with Markdown, and the result is read-only. Quire treats the **result** as the primary object and the session as its execution substrate.
