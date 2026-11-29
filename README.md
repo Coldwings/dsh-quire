@@ -34,7 +34,7 @@ Current agent UIs are mostly conversational CLIs or TUIs: the user types, the mo
 - **Contextual follow-up.** A selection or action becomes structured context for the next prompt to the same session.
 - **Result index.** Each workspace keeps its results under `.quire/`; the panel aggregates them across registered workspaces.
 - **Constrained executors.** A task session created from the panel is restricted to the `present_result` tool; it cannot edit the workspace or run commands.
-- **Mobile list/detail.** Below 760px the panel switches between a full-height result list and a full-height result detail, with a back control; inputs use a 16px font to avoid iOS zoom, and the follow-up sends on the keyboard's Enter key when not composing.
+- **Mobile list/detail.** Below 760px the panel switches between a full-height result list and a full-height result detail, with a back control; inputs use a 16px font to avoid iOS zoom, the panel tracks `visualViewport` so the follow-up stays above the keyboard, and the follow-up sends on the keyboard's Enter key when not composing.
 
 ## Install
 

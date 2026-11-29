@@ -254,6 +254,7 @@ window.__ModuleLoader__.load({
           }
         })
         const [detailOpen, setDetailOpen] = useState(false)
+        const rootRef = useRef(null)
         const iframeRef = useRef(null)
         const draftRef = useRef(null)
 
@@ -273,6 +274,25 @@ window.__ModuleLoader__.load({
           query.addListener(update)
           return () => query.removeListener(update)
         }, [])
+
+        useEffect(() => {
+          if (!mobile) return undefined
+          const viewport = window.visualViewport
+          const root = rootRef.current
+          if (!viewport || !root) return undefined
+          const update = () => {
+            const top = root.getBoundingClientRect().top
+            root.style.height = `${Math.max(240, viewport.height - top)}px`
+          }
+          update()
+          viewport.addEventListener('resize', update)
+          viewport.addEventListener('scroll', update)
+          return () => {
+            viewport.removeEventListener('resize', update)
+            viewport.removeEventListener('scroll', update)
+            root.style.height = ''
+          }
+        }, [mobile])
 
         useEffect(() => {
           let alive = true
@@ -476,7 +496,7 @@ window.__ModuleLoader__.load({
         const showDetail = !mobile || detailOpen
         const rootClass = `quire-root${mobile ? ' is-mobile' : ''}${mobile && detailOpen ? ' is-detail' : ''}`
 
-        return h('div', { className: rootClass },
+        return h('div', { className: rootClass, ref: rootRef },
           h('style', null, CSS),
           h('header', { className: 'quire-head' },
             h('div', null,
