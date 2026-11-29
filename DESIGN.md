@@ -1,0 +1,100 @@
+# Quire — design notes
+
+## 1. The shift
+
+Current agent interfaces are conversational CLIs or TUIs: a composer, a transcript, and read-only Markdown. Quire changes the unit of interaction from the **message** to the **result**.
+
+- A session is an execution thread.
+- A result is a page: a report, a dashboard, a comparison, a form, an interface.
+- A panel is the GUI surface where results are started, read, and operated.
+- Chat remains available as the terminal: useful for ambiguity, planning, and execution traces.
+
+## 2. Principles
+
+1. **Result-first.** The panel's primary content is the result, not the transcript.
+2. **Session as substrate.** Reuse DSH's sessions, tools, workspaces, models, and persistence; do not build a parallel task runtime.
+3. **Independent entry.** A global main panel, not a conversation side panel.
+4. **Workspace is explicit.** A request is created in a workspace; results live under that workspace.
+5. **The model chooses the presentation.** The Host provides the runtime, not a rigid UI schema.
+6. **Interactive from day one.** Selection and follow-up are part of the first version, not a later enhancement.
+7. **Host-mediated actions.** A page can only prepare input; the user confirms side effects.
+8. **Untrusted pages.** Sandbox, CSP, and a minimal bridge are non-negotiable.
+
+## 3. Interaction model
+
+```
+request → session → result → interaction → context → follow-up → new result
+```
+
+The first version implements:
+
+- `host.select(label, data)` — the page reports a meaningful selection.
+- `host.ask(question, data)` — the page pre-fills a follow-up.
+- `host.action(id, payload)` — the page requests a host action; the user confirms.
+- a context bar in the result detail, and a follow-up composer.
+
+The bridge is intentionally smaller than a general RPC: it carries context, not authority.
+
+## 4. Architecture
+
+### Host half
+
+- `present_result` tool: validates an HTML page, injects the bridge and CSP, writes `.quire/results/<session>/<id>.html`, updates `.quire/index.json`.
+- Result index: per workspace, read by the panel across registered workspaces.
+- Loopback channel `/quire`: `state`, `create`, `followup`, `result`.
+- Session creation: `ctx.sessionController.create({ workspaceId })` and `prompt`.
+
+### Browser half
+
+- Sidebar entry + `main` panel.
+- Request composer with a workspace picker.
+- Result list and detail.
+- Sandboxed iframe with the host bridge.
+- Context bar and follow-up composer.
+
+## 5. Why not a DSL
+
+LLMs are strongest at HTML/CSS/JS. A proprietary UI DSL is out-of-distribution and needs alignment data. Quire therefore uses HTML as the substrate:
+
+- the model writes ordinary HTML/CSS/JS;
+- the Host injects a small `host.*` script and a CSP;
+- the page composes standard HTML, SVG, canvas, and optional host widgets later.
+
+The only structured contract is at the boundary: the `present_result` envelope and the `host.select/ask/action` messages.
+
+## 6. Security
+
+- The result is untrusted model output.
+- It runs in an opaque-origin iframe (`sandbox="allow-scripts"`).
+- CSP blocks network, parent access, storage, forms, frames, and objects.
+- The bridge reports only selection, questions, and action requests.
+- A follow-up is a user-confirmed session prompt.
+- The Host channel is authenticated by DSH's connection rejection policy.
+
+## 7. Scope
+
+The first version is deliberately not a task board or scheduler.
+
+- No queues, priorities, or concurrency control.
+- No cross-workspace automation.
+- No hidden sessions; the execution session remains visible and auditable.
+- One result kind: interactive HTML.
+
+Task scheduling is a later orchestration layer; result presentation and interaction are the core hypothesis.
+
+## 8. Open questions
+
+- Result persistence: workspace `.quire` vs a session projection vs DSH storage.
+- Real-time updates: polling vs a projection/stream.
+- Versioning: one result per turn vs a version list.
+- Native components: host widgets for charts/tables vs free-form HTML.
+- Multi-client concurrency and conflict handling.
+- Whether the panel should become the default landing for a workspace.
+
+## 9. Roadmap
+
+1. Interactive vertical slice (this version).
+2. Reliable follow-up loop and version history.
+3. Streaming/projection updates.
+4. Markdown/file result kinds.
+5. Optional task scheduling and multi-workspace views.

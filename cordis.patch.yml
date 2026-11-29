@@ -1,0 +1,9 @@
+# dsh-quire bundle layer.
+#
+# Installs the Host half of Quire: the `present_result` tool, the per-workspace
+# result index, and the authenticated loopback channel the browser half uses to
+# list results, start requests, and send follow-ups.
+- insert:
+    - id: quire
+      name: 'dsh-quire'
+      config: {}

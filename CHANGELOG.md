@@ -1,0 +1,6 @@
+# Changelog
+
+## 0.1.0 — unreleased
+
+- Initial prototype: a global Quire panel, workspace-scoped requests, an interactive HTML result surface, a `present_result` Host tool, and a loopback Host channel for results, requests, and follow-ups.
+- The browser half renders results in a sandboxed iframe and forwards `host.select`, `host.ask`, and `host.action` messages into the follow-up context.
