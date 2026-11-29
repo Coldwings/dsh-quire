@@ -21,6 +21,7 @@
   "send": "Send",
   "selected": "Selected",
   "clear": "Clear",
+  "back": "Back",
   "loading": "Loading…",
   "requestStarted": "Request started. The result will appear here.",
   "sent": "Sent. Waiting for the next result…",

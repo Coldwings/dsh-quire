@@ -21,6 +21,7 @@
   "send": "发送",
   "selected": "已选",
   "clear": "清除",
+  "back": "返回",
   "loading": "加载中……",
   "requestStarted": "请求已开始，结果会出现在这里。",
   "sent": "已发送，等待下一个结果……",

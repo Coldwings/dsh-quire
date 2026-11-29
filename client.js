@@ -36,6 +36,7 @@ window.__ModuleLoader__.load({
         send: '发送',
         selected: '已选',
         clear: '清除',
+        back: '返回',
         loading: '加载中……',
         requestStarted: '请求已开始，结果会出现在这里。',
         sent: '已发送，等待下一个结果……',
@@ -69,6 +70,7 @@ window.__ModuleLoader__.load({
         send: 'Send',
         selected: 'Selected',
         clear: 'Clear',
+        back: 'Back',
         loading: 'Loading…',
         requestStarted: 'Request started. The result will appear here.',
         sent: 'Sent. Waiting for the next result…',
@@ -106,6 +108,7 @@ window.__ModuleLoader__.load({
 .quire-btn.primary{background:var(--dsw-alias-button-primary-fill,#2f5d46);border-color:transparent;color:#fff}
 .quire-btn.primary:hover:not(:disabled){filter:brightness(1.08)}
 .quire-btn.link{border:0;background:transparent;padding:4px 6px;color:var(--dsw-alias-brand-primary,#2f5d46);font-weight:500}
+.quire-back{display:none}
 .quire-list-head{display:flex;align-items:center;justify-content:space-between;padding:12px 14px 6px;color:var(--dsw-alias-label-secondary,#667085);font-size:12px}
 .quire-list{flex:1;min-height:0;overflow:auto;padding:0 10px 14px}
 .quire-card{display:block;width:100%;text-align:left;border:1px solid var(--dsw-alias-border-l2,#e1e4e8);border-radius:9px;background:var(--dsw-alias-bg-base,#fff);color:inherit;padding:10px 11px;margin:6px 0;cursor:pointer;font:inherit}
@@ -134,10 +137,39 @@ window.__ModuleLoader__.load({
 .quire-status{color:var(--dsw-alias-label-secondary,#667085);font-size:12px;min-width:0;overflow-wrap:anywhere}
 .quire-error{color:var(--dsw-alias-state-error-primary,#b42318);font-size:12px;overflow-wrap:anywhere}
 @media (max-width:760px){
-  .quire-body{grid-template-columns:1fr;grid-template-rows:minmax(190px,42%) minmax(0,1fr)}
-  .quire-left{border-right:0;border-bottom:1px solid var(--dsw-alias-border-l2,#e6e8eb)}
-  .quire-detail-head{padding:10px 12px}
-  .quire-followup{padding:8px 12px 12px}
+  .quire-root{height:100%;max-height:100%;font-size:14px}
+  .quire-head{padding:calc(8px + var(--dsh-frame-top-clearance,0px)) 12px 8px;gap:8px}
+  .quire-sub{display:none}
+  .quire-brand{font-size:17px}
+  .quire-head-right{font-size:11px;max-width:48%}
+  .quire-root.is-detail .quire-head{display:none}
+  .quire-body{display:flex;flex-direction:column;min-height:0}
+  .quire-left,.quire-detail{flex:1;min-height:0}
+  .quire-left{border-right:0}
+  .quire-compose{padding:10px 10px 8px;gap:6px;flex:none}
+  .quire-label{display:none}
+  .quire-select,.quire-textarea{font-size:16px;line-height:1.4}
+  .quire-textarea{min-height:52px;padding:9px 10px;resize:none}
+  .quire-select{min-height:40px}
+  .quire-btn{font-size:15px;padding:9px 12px}
+  .quire-back{display:inline-flex;align-items:center;justify-content:center;flex:none;padding:5px 9px;font-size:18px;line-height:1;border-color:transparent;background:transparent}
+  .quire-list-head{padding:8px 10px 4px}
+  .quire-list{padding:0 8px 10px;overscroll-behavior:contain}
+  .quire-card{padding:10px;margin:5px 0;min-height:44px}
+  .quire-card-title{font-size:14px}
+  .quire-empty{padding:18px 14px;max-width:none}
+  .quire-empty h2{font-size:18px}
+  .quire-detail-head{padding:8px 10px;gap:8px}
+  .quire-detail-title h2{font-size:14px}
+  .quire-detail-head .quire-btn{font-size:12px;padding:7px 9px;flex:none}
+  .quire-frame-wrap{min-height:0}
+  .quire-frame{overscroll-behavior:contain}
+  .quire-followup{padding:8px 10px calc(10px + env(safe-area-inset-bottom));gap:6px}
+  .quire-followup .quire-textarea{min-height:48px}
+  .quire-actions{gap:8px}
+  .quire-status,.quire-error{font-size:11px}
+  .quire-context{font-size:12px}
+  .quire-pending{padding:9px 10px}
 }
 `
 
@@ -214,8 +246,33 @@ window.__ModuleLoader__.load({
         const [documentText, setDocumentText] = useState('')
         const [context, setContext] = useState(null)
         const [draft, setDraft] = useState('')
+        const [mobile, setMobile] = useState(() => {
+          try {
+            return window.matchMedia('(max-width: 760px)').matches
+          } catch {
+            return false
+          }
+        })
+        const [detailOpen, setDetailOpen] = useState(false)
         const iframeRef = useRef(null)
         const draftRef = useRef(null)
+
+        useEffect(() => {
+          let query
+          try {
+            query = window.matchMedia('(max-width: 760px)')
+          } catch {
+            return undefined
+          }
+          const update = () => setMobile(query.matches)
+          update()
+          if (typeof query.addEventListener === 'function') {
+            query.addEventListener('change', update)
+            return () => query.removeEventListener('change', update)
+          }
+          query.addListener(update)
+          return () => query.removeListener(update)
+        }, [])
 
         useEffect(() => {
           let alive = true
@@ -256,6 +313,7 @@ window.__ModuleLoader__.load({
 
         const openResult = useCallback(async (record) => {
           setSelected(record)
+          setDetailOpen(true)
           setDocumentText('')
           setContext(null)
           setStatus('')
@@ -268,10 +326,10 @@ window.__ModuleLoader__.load({
         }, [])
 
         useEffect(() => {
-          if (!state || selected) return
+          if (!state || selected || mobile) return
           const first = (state.results || []).filter(item => item.workspaceId === workspaceId)[0]
           if (first) void openResult(first)
-        }, [state, workspaceId, selected, openResult])
+        }, [state, workspaceId, selected, openResult, mobile])
 
         useEffect(() => {
           const onMessage = (event) => {
@@ -364,6 +422,7 @@ window.__ModuleLoader__.load({
 
         const chooseWorkspace = (next) => {
           setWorkspaceId(next)
+          setDetailOpen(false)
           setSelected(null)
           setDocumentText('')
           setContext(null)
@@ -403,8 +462,21 @@ window.__ModuleLoader__.load({
         }
 
         const contextLabel = context?.selection?.label || (context?.action?.id ? `action: ${context.action.id}` : '')
+        const keepVisible = (event) => {
+          const target = event.currentTarget
+          setTimeout(() => {
+            try {
+              target.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+            } catch {
+              // Older browsers may not support scrolling options.
+            }
+          }, 250)
+        }
+        const showList = !mobile || !detailOpen
+        const showDetail = !mobile || detailOpen
+        const rootClass = `quire-root${mobile ? ' is-mobile' : ''}${mobile && detailOpen ? ' is-detail' : ''}`
 
-        return h('div', { className: 'quire-root' },
+        return h('div', { className: rootClass },
           h('style', null, CSS),
           h('header', { className: 'quire-head' },
             h('div', null,
@@ -418,7 +490,7 @@ window.__ModuleLoader__.load({
             ),
           ),
           h('div', { className: 'quire-body' },
-            h('aside', { className: 'quire-left' },
+            showList ? h('aside', { className: 'quire-left' },
               h('section', { className: 'quire-compose' },
                 h('div', { className: 'quire-label' }, t('newRequest')),
                 workspaces.length === 0
@@ -438,10 +510,11 @@ window.__ModuleLoader__.load({
                 h('textarea', {
                   className: 'quire-textarea',
                   value: request,
-                  rows: 3,
+                  rows: mobile ? 2 : 3,
                   placeholder: t('requestPlaceholder'),
                   disabled: workspaces.length === 0,
                   onChange: event => setRequest(event.target.value),
+                  onFocus: keepVisible,
                   onKeyDown: event => {
                     if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
                       event.preventDefault()
@@ -489,11 +562,19 @@ window.__ModuleLoader__.load({
                     ),
                   ),
               ),
-            ),
-            h('section', { className: 'quire-detail' },
+            ) : null,
+            showDetail ? h('section', { className: 'quire-detail' },
               selected
                 ? h(React.Fragment, null,
                   h('div', { className: 'quire-detail-head' },
+                    mobile
+                      ? h('button', {
+                        type: 'button',
+                        className: 'quire-btn quire-back',
+                        onClick: () => setDetailOpen(false),
+                        'aria-label': t('back'),
+                      }, '←')
+                      : null,
                     h('div', { className: 'quire-detail-title' },
                       h('h2', { title: selected.title }, selected.title),
                       h('div', { className: 'quire-card-meta' },
@@ -528,15 +609,18 @@ window.__ModuleLoader__.load({
                       rows: 2,
                       placeholder: t('followUpPlaceholder'),
                       onChange: event => setDraft(event.target.value),
+                      onFocus: keepVisible,
+                      enterKeyHint: 'send',
                       onKeyDown: event => {
-                        if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+                        const composing = event.nativeEvent?.isComposing === true
+                        if (event.key === 'Enter' && !event.shiftKey && !composing && (mobile || event.ctrlKey || event.metaKey)) {
                           event.preventDefault()
                           void sendFollowup()
                         }
                       },
                     }),
                     h('div', { className: 'quire-actions' },
-                      h('span', { className: 'quire-status' }, status),
+                      h('span', { className: error ? 'quire-error' : 'quire-status' }, error || status),
                       h('button', {
                         type: 'button',
                         className: 'quire-btn primary',
@@ -550,7 +634,7 @@ window.__ModuleLoader__.load({
                   h('h2', null, t('emptyTitle')),
                   h('p', null, t('emptyBody')),
                 ),
-            ),
+            ) : null,
           ),
         )
       }
