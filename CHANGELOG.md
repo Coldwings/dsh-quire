@@ -9,3 +9,4 @@
 - Added the project governance scaffold: issue forms, a pull-request template, CODEOWNERS, CI, `AGENTS.md`/`CLAUDE.md`, contributing/security/conduct/governance policies, current-law result and security documents, and an ADR system with seven initial accepted records.
 - Added the community-market publication material: a 180×180 raster icon, sanitized desktop/mobile screenshots, `screenshots.json`, a prepared `awesome-dsh-plugin` catalog entry, and a publication checklist in `docs/marketplace.md`.
 - Replaced the README's current-limitation list with the LLM-GUI vision, made the package publishable for npm (`private: false`, public `publishConfig`), and documented npm account creation, login, publication, and verification.
+- Published the public repository at `Coldwings/dsh-quire`, added the `dsh-plugin` and related topics, and passed the first CI run.

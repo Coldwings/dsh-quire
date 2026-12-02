@@ -11,7 +11,7 @@ You start a request from one panel, the agent works in a normal DSH session, and
 - **Working name:** Quire (`dsh-quire`); Chinese subtitle: 页集.
 - **Version:** `0.1.0` prototype, not published.
 - **License:** MIT (see `LICENSE`).
-- **Repository:** planned at `Coldwings/dsh-quire`; the local repository is ready but has not been pushed yet.
+- **Repository:** public at [Coldwings/dsh-quire](https://github.com/Coldwings/dsh-quire); not yet listed in the Plugin Market.
 - **Compatibility:** built against DeepSeek Harness `0.2.3-alpha.3`; `engines.dsh` currently allows the `0.2.x` line.
 
 ## Vision
@@ -60,9 +60,10 @@ are ready in this repository:
 - [marketplace/Coldwings__dsh-quire.yml](./marketplace/Coldwings__dsh-quire.yml)
 - [docs/marketplace.md](./docs/marketplace.md)
 
-The repository is not listed yet; the checklist records the remaining steps
-(public push, `dsh-plugin` topic, repository age, npm publication, and
-the catalog pull request).
+The repository is public and carries the `dsh-plugin` topic, but it is not listed
+in the Plugin Market yet. The remaining steps are npm publication, the one-day
+repository age, and the catalog pull request; see
+[docs/marketplace.md](./docs/marketplace.md).
 
 ## Documentation
 

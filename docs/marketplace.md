@@ -45,18 +45,31 @@ Suggested GitHub repository metadata:
 
 ## Requirements checklist
 
-- [ ] GitHub repository is public at `Coldwings/dsh-quire`.
-- [ ] `package.json` declares `dsh.bundle` (Quire does).
-- [ ] The repository has real, working code.
-- [ ] Repository has the `dsh-plugin` topic.
+- [x] GitHub repository is public at `Coldwings/dsh-quire`.
+- [x] `package.json` declares `dsh.bundle` (Quire does).
+- [x] The repository has real, working code.
+- [x] Repository has the `dsh-plugin` topic.
 - [ ] Repository was created at least one day before the catalog PR.
-- [ ] Description matches the actual behavior; no superlatives.
-- [ ] `category` is a current catalog category (`ui` is the proposed fit).
-- [ ] `icon` is a GitHub-hosted raster PNG/JPG/JPEG/WebP.
+- [x] Description matches the actual behavior; no superlatives.
+- [x] `category` is a current catalog category (`ui` is the proposed fit).
+- [x] `icon` is a GitHub-hosted raster PNG/JPG/JPEG/WebP.
 - [ ] npm package (preferred) or GitHub Release tarball is verified from a clean
       profile.
-- [ ] The catalog entry adds one file and does not edit the generated READMEs.
-- [ ] One catalog PR adds at most three entries; this is one.
+- [x] The catalog entry adds one file and does not edit the generated READMEs.
+- [x] One catalog PR adds at most three entries; this is one.
+
+## Current state
+
+- Public repository: <https://github.com/Coldwings/dsh-quire>, created
+  `2026-12-02T13:24:56Z`. The catalog's one-day age check therefore completes at
+  `2026-12-03T13:24:56Z` (2026-12-03 21:24:56 Asia/Shanghai).
+- Topics: `dsh-plugin`, `deepseek-harness`, `deepseek`, `interactive`,
+  `generative-ui`, `workbench`.
+- CI on `main`: passed (`node --check`, docs/ADR checks, `npm pack --dry-run`).
+- npm account: logged in as `coldwings`; email verified; 2FA mode
+  `auth-and-writes`; package name `dsh-quire` unclaimed; package not published
+  yet.
+- Catalog PR: pending npm publication and the one-day repository age.
 
 ## npm account and publication
 
@@ -97,10 +110,11 @@ password or a one-time code into a chat. A normal login also creates the local
 npm session. If the account uses 2FA for writes, `npm publish` will ask for the
 OTP, or it can be supplied with `--otp=...`.
 
-Current state: the Harness npm user is not logged in. The package name
-`dsh-quire` currently returns 404 and appears available; recheck it at publish
-time. If another account claims the name between the check and the publish,
-choose a scoped name rather than publishing under a confusing variant.
+Current state: the Harness npm user is logged in as `coldwings`, with email
+verified and 2FA mode `auth-and-writes`. The package name `dsh-quire` currently
+returns 404 and appears available; recheck it at publish time. If another account
+claims the name between the check and the publish, choose a scoped name rather
+than publishing under a confusing variant.
 
 ### 3. Prepare the package
 
