@@ -33,8 +33,10 @@ when consensus is unclear.
 - Quire uses `0.x` versions while the result contract is a prototype.
 - A release is a tagged commit on `main` with a matching `CHANGELOG.md` entry.
 - There is no long-term support or backport policy yet.
-- The repository may be public before a package is published to npm; the package
-  currently remains `private: true` to prevent accidental publication.
+- The repository may be public before a package is published to npm. The package
+  is publishable (`private: false` and `publishConfig.access: public`), but a
+  publish is an explicit maintainer action, not an automatic consequence of a
+  tag or merge.
 
 ## Changes to this document
 

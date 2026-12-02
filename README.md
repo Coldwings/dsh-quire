@@ -6,8 +6,6 @@ Quire is a [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) p
 
 You start a request from one panel, the agent works in a normal DSH session, and the result appears as a page you can operate: filter it, select a data point, open a detail, or ask a follow-up. The page can send the current selection back as context for the next turn.
 
-The project is an early prototype. The design and APIs will change.
-
 ## Project status
 
 - **Working name:** Quire (`dsh-quire`); Chinese subtitle: 页集.
@@ -15,6 +13,14 @@ The project is an early prototype. The design and APIs will change.
 - **License:** MIT (see `LICENSE`).
 - **Repository:** planned at `Coldwings/dsh-quire`; the local repository is ready but has not been pushed yet.
 - **Compatibility:** built against DeepSeek Harness `0.2.3-alpha.3`; `engines.dsh` currently allows the `0.2.x` line.
+
+## Vision
+
+Quire aims to be the **LLM GUI for DeepSeek Harness**: a session does the work,
+and the result is a purpose-built interface the user can operate, not a
+transcript. Start a request in a workspace, receive the page, make a choice, and
+continue in the same session. The panel is the workspace-level entry to that
+loop.
 
 ## Why
 
@@ -55,7 +61,7 @@ are ready in this repository:
 - [docs/marketplace.md](./docs/marketplace.md)
 
 The repository is not listed yet; the checklist records the remaining steps
-(public push, `dsh-plugin` topic, repository age, optional npm publication, and
+(public push, `dsh-plugin` topic, repository age, npm publication, and
 the catalog pull request).
 
 ## Documentation
@@ -76,6 +82,13 @@ Quire is a local DSH bundle. From the DSH Web UI:
 2. Choose **Add plugin** and enter the absolute path to this directory (or a `link:` / `file:` spec for the checkout).
 3. Enable the **Quire** bundle if it is not enabled automatically.
 4. Open **Quire** in the left sidebar.
+
+Once the package is published to npm, the same bundle can also be installed
+without a checkout:
+
+```sh
+dsh plugin --profile web add dsh-quire
+```
 
 For development, the Host and Client halves are plain JavaScript:
 
@@ -143,19 +156,6 @@ is in [docs/security-model.md](./docs/security-model.md). The rationale is in
 [ADR-0002](./docs/adr/0002-host-mediated-result-interactions.md) and
 [ADR-0005](./docs/adr/0005-restrict-panel-task-executors.md).
 
-## Limitations
-
-- Early prototype; the result format is HTML-only, and Markdown fallback is not implemented yet.
-- Results are listed only for registered workspaces.
-- The panel polls the Host channel; real-time push is future work.
-- The `present_result` tool is profile-global, so it appears in every session until the bundle is disabled.
-- Task sessions inherit the profile's default agent preset, model, and approval policy. In a profile that asks for approval, a task that reaches an unapproved tool waits until the session is opened or the policy is changed.
-- No task board, queue, scheduling, or cross-workspace automation yet.
-- No build step, and no unit or browser test suite yet. CI checks JavaScript
-  syntax, documentation/ADR integrity, and the npm package contents.
-- No task scheduler in v1; this is a deliberate scope decision
-  ([ADR-0006](./docs/adr/0006-no-task-scheduler-in-v1.md)).
-
 ## Roadmap
 
 1. Make the interactive result loop reliable: selection, follow-up, new version.
@@ -171,7 +171,7 @@ is in [docs/security-model.md](./docs/security-model.md). The rationale is in
 
 在页集面板里发起请求，agent 在对应工作区的会话中执行，结果以你可以直接操作的页面出现；页面上的选择、追问和动作会作为上下文回到会话，形成下一轮结果。
 
-当前是早期原型：只支持 HTML 结果、面板轮询刷新、仅注册工作区可见；暂无任务看板/调度。
+页集（Quire）的愿景是成为 **DSH 上的 LLM GUI**：会话负责执行，结果不是一段聊天记录，而是模型为这次任务生成的、可以直接操作的界面。你从工作区发起请求，拿到页面，在页面上做选择，再带着上下文回到同一个会话继续；面板就是这条循环的入口。
 
 技术契约在 [docs/result-contract.md](./docs/result-contract.md)，安全模型在
 [docs/security-model.md](./docs/security-model.md)，架构决策记录在

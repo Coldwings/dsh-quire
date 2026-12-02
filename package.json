@@ -1,7 +1,7 @@
 {
   "name": "dsh-quire",
   "version": "0.1.0",
-  "private": true,
+  "private": false,
   "type": "module",
   "description": "Quire turns session results into interactive, LLM-generated pages inside DeepSeek Harness.",
   "author": "Coldwings",
@@ -31,6 +31,9 @@
   },
   "scripts": {
     "check": "node --check index.js && node --check client.js && node scripts/check-docs.mjs"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "exports": {
     ".": "./index.js",

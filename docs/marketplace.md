@@ -53,41 +53,110 @@ Suggested GitHub repository metadata:
 - [ ] Description matches the actual behavior; no superlatives.
 - [ ] `category` is a current catalog category (`ui` is the proposed fit).
 - [ ] `icon` is a GitHub-hosted raster PNG/JPG/JPEG/WebP.
-- [ ] Optional npm package or GitHub Release tarball is verified from a clean
+- [ ] npm package (preferred) or GitHub Release tarball is verified from a clean
       profile.
 - [ ] The catalog entry adds one file and does not edit the generated READMEs.
 - [ ] One catalog PR adds at most three entries; this is one.
 
-## npm (recommended)
+## npm account and publication
 
 The catalog review and the market installation prefer a published npm package:
 prebuilt installs skip build approvals, and updates have a registry version to
 compare. Quire has no build step, so source installation works, but npm is still
 the better user experience.
 
-Current state: `package.json` is `private: true` and the Harness npm user is not
-logged in. To publish:
+### 1. Create the npm account
+
+1. Open <https://www.npmjs.com/signup>.
+2. Choose a username, email address, and password. The username is public and
+   hard to change later; it does not have to match the GitHub username.
+3. Verify the email address from the message npm sends.
+4. Enable two-factor authentication in **Account → Security**. Keep the
+   recovery codes. npm may require an OTP for a publish once 2FA is enabled.
+
+No organization or npm scope is required for the unscoped package name
+`dsh-quire`. If the package is later moved to a scope such as
+`@coldwings/dsh-quire`, create the organization/scope first and publish with
+`--access public`.
+
+The npm account is separate from GitHub. Linking a GitHub account is optional
+and is not needed for an unscoped public package.
+
+### 2. Log in on the publishing machine
+
+Run this in the account that owns the checkout (or in the Harness account if the
+agent is expected to publish):
 
 ```sh
 npm login
-# set "private": false in package.json
+npm whoami
+```
+
+`npm login` opens the npm authentication flow in a browser; do not paste the
+password or a one-time code into a chat. A normal login also creates the local
+npm session. If the account uses 2FA for writes, `npm publish` will ask for the
+OTP, or it can be supplied with `--otp=...`.
+
+Current state: the Harness npm user is not logged in. The package name
+`dsh-quire` currently returns 404 and appears available; recheck it at publish
+time. If another account claims the name between the check and the publish,
+choose a scoped name rather than publishing under a confusing variant.
+
+### 3. Prepare the package
+
+The package is already publishable: `private` is `false`, `publishConfig.access`
+is `public`, and there is no build step. Before the first publish:
+
+```sh
+npm pack --dry-run
+npm pack
+```
+
+Inspect the file list (the package currently includes docs, the icon, and the
+two screenshots) and, if desired, install the local tarball into a clean DSH
+profile:
+
+```sh
+dsh plugin --profile <test-profile> add /absolute/path/to/dsh-quire-0.1.0.tgz
+```
+
+### 4. Publish
+
+From the repository root:
+
+```sh
 npm publish --access public
+```
+
+The first publish claims the package name. Then verify the artifact, not only
+the command output:
+
+```sh
 npm view dsh-quire version dist.tarball
 ```
 
-Then verify the artifact from a clean profile:
+Confirm that `latest` is the intended version and that the tarball downloads.
+A brand-new package can briefly serve a placeholder `0.0.0-stage` version or a
+tarball that is not yet available; wait and recheck. If a registry mirror is in
+use, verify the install from a clean profile as well:
 
 ```sh
 dsh plugin --profile <test-profile> add dsh-quire
 ```
 
-Do not treat the `npm publish` success line as proof: confirm that the registry
-shows the intended `latest` version and that its tarball downloads. If a new
-package name serves a placeholder or its tarball is briefly missing, wait and
-verify again before submitting.
+### 5. Subsequent releases
 
-The npm name `dsh-quire` currently returns 404 and appears available, but that
-must be rechecked at publication time.
+Do not overwrite a published version. Bump the version, add a `CHANGELOG.md`
+entry, run the repository checks, publish, and verify the new `latest`:
+
+```sh
+npm version patch   # or minor/major
+npm publish --access public
+```
+
+`npm version` creates a commit and tag by default; review that before pushing.
+If the project later publishes from CI, use an npm automation token stored as a
+repository secret, never in the repository or a chat.
 
 ## GitHub Release tarball (alternative)
 
@@ -125,8 +194,8 @@ fit, the maintainer may change it; that is not a rejection.
 
 1. Create the public GitHub repository and push `main`.
 2. Add the `dsh-plugin` topic.
-3. Optionally publish npm or the release tarball; verify installation from a
-   clean DSH profile.
+3. Publish npm (recommended) and verify installation from a clean DSH profile;
+   alternatively use a GitHub Release tarball.
 4. Wait until the repository is at least one day old.
 5. Fork `awesome-dsh-plugin/awesome-dsh-plugin`.
 6. Add exactly `data/plugins/Coldwings__dsh-quire.yml` using the prepared file.
