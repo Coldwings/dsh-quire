@@ -37,6 +37,12 @@ The screenshots use a demo label (`Quire Demo`) and demo data; they do not expos
 the maintainer's real workspace names. Do not replace them with screenshots
 containing private workspace names, session identifiers, or customer data.
 
+Suggested GitHub repository metadata:
+
+- **Description:** `Interactive result pages for DeepSeek Harness sessions.`
+- **Topics:** `dsh-plugin`, `deepseek-harness`, `deepseek`, `interactive`,
+  `generative-ui`, `workbench`.
+
 ## Requirements checklist
 
 - [ ] GitHub repository is public at `Coldwings/dsh-quire`.
