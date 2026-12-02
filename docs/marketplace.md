@@ -84,8 +84,9 @@ the better user experience.
 2. Choose a username, email address, and password. The username is public and
    hard to change later; it does not have to match the GitHub username.
 3. Verify the email address from the message npm sends.
-4. Enable two-factor authentication in **Account → Security**. Keep the
-   recovery codes. npm may require an OTP for a publish once 2FA is enabled.
+4. Enable two-factor authentication in **Account → Security**. Use the
+   security-key/passkey flow and keep the recovery codes. npm no longer supports
+   adding new TOTP (authenticator-app) enrollment.
 
 No organization or npm scope is required for the unscoped package name
 `dsh-quire`. If the package is later moved to a scope such as
@@ -107,8 +108,22 @@ npm whoami
 
 `npm login` opens the npm authentication flow in a browser; do not paste the
 password or a one-time code into a chat. A normal login also creates the local
-npm session. If the account uses 2FA for writes, `npm publish` will ask for the
-OTP, or it can be supplied with `--otp=...`.
+npm session.
+
+### 2b. 2FA and publish authentication
+
+npm currently supports security-key/passkey 2FA. Adding new TOTP enrollment is
+no longer supported, and a passkey-only account has no 6-digit OTP to type.
+
+- **Interactive publish:** run `npm publish --access public` in a terminal with
+  a browser. Approve the WebAuthn/passkey prompt (for example with Face ID on an
+  iPhone). This is the simplest path when a person is present.
+- **Unattended publish:** create a short-lived granular access token with
+  **Bypass two-factor authentication** enabled. This is the path for an agent or
+  CI job that cannot answer a WebAuthn prompt. See §4b.
+
+Do not disable 2FA just to publish. Do not use a recovery code as a routine
+publish credential; recovery-code login can impose a security hold.
 
 Current state: the Harness npm user is logged in as `coldwings`, with email
 verified and 2FA mode `auth-and-writes`. The package name `dsh-quire` currently
@@ -136,11 +151,43 @@ dsh plugin --profile <test-profile> add /absolute/path/to/dsh-quire-0.1.0.tgz
 
 ### 4. Publish
 
-From the repository root:
+Interactive passkey flow, from the repository root:
 
 ```sh
 npm publish --access public
 ```
+
+Approve the browser/WebAuthn prompt with the configured security key or passkey.
+There is no OTP to enter for a passkey-only account.
+
+### 4b. Unattended publish with a bypass-2FA token
+
+Use this only when an interactive WebAuthn prompt is impossible. Keep the token
+short-lived and revoke it immediately after the publish.
+
+1. Open **Access Tokens** in the npm account menu.
+2. Choose **Generate New Token → Granular Access Token**.
+3. Set a name such as `dsh-quire-publish`, and an expiration of one day.
+4. Set **Permissions** to **Read and write (publish and stage)**.
+5. Set **Packages** to **All Packages**. A new package name is not available in
+   the "select packages" list yet; after the first publish, a token scoped only
+   to `dsh-quire` is preferable.
+6. Check **Bypass two-factor authentication**. The npm docs note that this
+   bypass applies to package publishing, not to account-identity or governance
+   actions.
+7. Generate and copy the token. Do not put it in the repository or a chat.
+
+Use a private temporary npm config for one command:
+
+```sh
+umask 077
+printf '//registry.npmjs.org/:_authToken=%s\n' "$NPM_TOKEN" > /tmp/quire-npmrc
+npm --userconfig=/tmp/quire-npmrc publish --access public
+rm -f /tmp/quire-npmrc
+```
+
+After it succeeds, revoke the token in **Access Tokens**. Verify the package
+with the commands below.
 
 The first publish claims the package name. Then verify the artifact, not only
 the command output:
@@ -169,8 +216,8 @@ npm publish --access public
 ```
 
 `npm version` creates a commit and tag by default; review that before pushing.
-If the project later publishes from CI, use an npm automation token stored as a
-repository secret, never in the repository or a chat.
+If the project later publishes from CI, use a short-lived granular token with
+bypass 2FA stored as a repository secret, never in the repository or a chat.
 
 ## GitHub Release tarball (alternative)
 

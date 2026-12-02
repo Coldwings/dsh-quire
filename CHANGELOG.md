@@ -10,3 +10,4 @@
 - Added the community-market publication material: a 180×180 raster icon, sanitized desktop/mobile screenshots, `screenshots.json`, a prepared `awesome-dsh-plugin` catalog entry, and a publication checklist in `docs/marketplace.md`.
 - Replaced the README's current-limitation list with the LLM-GUI vision, made the package publishable for npm (`private: false`, public `publishConfig`), and documented npm account creation, login, publication, and verification.
 - Published the public repository at `Coldwings/dsh-quire`, added the `dsh-plugin` and related topics, and passed the first CI run.
+- Corrected the npm publication guidance: new TOTP enrollment is not supported; use an interactive passkey/WebAuthn publish or a short-lived granular token with bypass 2FA.
