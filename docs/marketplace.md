@@ -53,8 +53,8 @@ Suggested GitHub repository metadata:
 - [x] Description matches the actual behavior; no superlatives.
 - [x] `category` is a current catalog category (`ui` is the proposed fit).
 - [x] `icon` is a GitHub-hosted raster PNG/JPG/JPEG/WebP.
-- [ ] npm package (preferred) or GitHub Release tarball is verified from a clean
-      profile.
+- [x] npm package `dsh-quire@0.1.0` is published.
+- [ ] Clean DSH profile install verified.
 - [x] The catalog entry adds one file and does not edit the generated READMEs.
 - [x] One catalog PR adds at most three entries; this is one.
 
@@ -66,10 +66,14 @@ Suggested GitHub repository metadata:
 - Topics: `dsh-plugin`, `deepseek-harness`, `deepseek`, `interactive`,
   `generative-ui`, `workbench`.
 - CI on `main`: passed (`node --check`, docs/ADR checks, `npm pack --dry-run`).
-- npm account: logged in as `coldwings`; email verified; 2FA mode
-  `auth-and-writes`; package name `dsh-quire` unclaimed; package not published
-  yet.
-- Catalog PR: pending npm publication and the one-day repository age.
+- npm: `dsh-quire@0.1.0` published `2026-12-02T13:55:44Z`; `latest` is `0.1.0`,
+  maintainer `coldwings`, tarball verified (34 files). The npm-created
+  `0.0.0-stage` placeholder remains in the version list, but it is not `latest`.
+- Catalog PR: pending only the one-day repository age.
+
+The npm page for `0.1.0` contains the pre-publication README. The GitHub README is
+current; a documentation-only patch release can refresh the npm page later if
+desired.
 
 ## npm account and publication
 
@@ -126,10 +130,9 @@ Do not disable 2FA just to publish. Do not use a recovery code as a routine
 publish credential; recovery-code login can impose a security hold.
 
 Current state: the Harness npm user is logged in as `coldwings`, with email
-verified and 2FA mode `auth-and-writes`. The package name `dsh-quire` currently
-returns 404 and appears available; recheck it at publish time. If another account
-claims the name between the check and the publish, choose a scoped name rather
-than publishing under a confusing variant.
+verified and 2FA mode `auth-and-writes`. `dsh-quire@0.1.0` is published and is
+the `latest` dist-tag. Future releases must bump the version; the published
+version cannot be overwritten.
 
 ### 3. Prepare the package
 
@@ -189,8 +192,8 @@ rm -f /tmp/quire-npmrc
 After it succeeds, revoke the token in **Access Tokens**. Verify the package
 with the commands below.
 
-The first publish claims the package name. Then verify the artifact, not only
-the command output:
+The first publish claimed the package name and produced `0.1.0`. Verify every
+release by the artifact, not only the command output:
 
 ```sh
 npm view dsh-quire version dist.tarball

@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 — unreleased
+## 0.1.0 — 2026-12-02
 
 - Initial prototype: a global Quire panel, workspace-scoped requests, an interactive HTML result surface, a `present_result` Host tool, and a loopback Host channel for results, requests, and follow-ups.
 - The browser half renders results in a sandboxed iframe and forwards `host.select`, `host.ask`, and `host.action` messages into the follow-up context.
@@ -11,3 +11,4 @@
 - Replaced the README's current-limitation list with the LLM-GUI vision, made the package publishable for npm (`private: false`, public `publishConfig`), and documented npm account creation, login, publication, and verification.
 - Published the public repository at `Coldwings/dsh-quire`, added the `dsh-plugin` and related topics, and passed the first CI run.
 - Corrected the npm publication guidance: new TOTP enrollment is not supported; use an interactive passkey/WebAuthn publish or a short-lived granular token with bypass 2FA.
+- Published `dsh-quire@0.1.0` to npm; `latest` points to `0.1.0` and the registry tarball was verified.
