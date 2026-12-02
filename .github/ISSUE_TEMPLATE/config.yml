@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/Coldwings/dsh-quire/security/advisories/new
+    about: Use private reporting; do not open a public issue for a vulnerability.
+  - name: Architecture Decision Records
+    url: https://github.com/Coldwings/dsh-quire/blob/main/docs/adr/README.md
+    about: Read the ADR process and existing decisions before proposing a contract change.

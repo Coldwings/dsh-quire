@@ -1,0 +1,90 @@
+name: Bug report
+description: Report a reproducible problem in the Host, the panel, or a result page.
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug. Please do not paste tokens,
+        cookies, prompts containing credentials, or private workspace data.
+
+        Security issues must use the private reporting link instead of this form.
+
+  - type: input
+    id: version
+    attributes:
+      label: Quire version or commit
+      description: The package version or the commit you are running.
+      placeholder: "0.1.0 / b754ad9"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Which part of Quire is affected?
+      options:
+        - Host half (present_result, /quire, .quire store)
+        - Browser panel (list, composer, detail)
+        - Result page / host bridge
+        - Mobile layout / input method
+        - Documentation
+        - Not sure
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: DSH version and profile, OS, browser, and device when relevant.
+      placeholder: "DSH 0.2.3-alpha.3, profile web, Chrome 134, Windows 11"
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The smallest sequence that reproduces the problem.
+      placeholder: |
+        1. Open Quire
+        2. Select workspace ...
+        3. ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Logs, screenshots, or a recording
+      description: Redact credentials and private workspace data.
+      render: text
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues and did not find a duplicate.
+          required: true
+        - label: This report does not contain a security vulnerability or a credential.
+          required: true

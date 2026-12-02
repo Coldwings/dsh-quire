@@ -1,0 +1,84 @@
+name: ADR proposal
+description: Propose a contract-level decision before implementation.
+title: "[ADR] "
+labels: ["documentation"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form for a decision that changes a contract, the security
+        boundary, or a rejected-direction record. The full process and trigger
+        list are in `docs/adr/README.md`.
+
+  - type: input
+    id: decision_title
+    attributes:
+      label: Decision title
+      description: An imperative, decision-shaped title.
+      placeholder: "Use a single-pane layout on narrow screens"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: trigger
+    attributes:
+      label: Trigger
+      options:
+        - T1 — result contract
+        - T2 — Host/Client boundary
+        - T3 — security boundary
+        - T4 — cross-component convention
+        - T5 — rejected significant alternative
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: Forces, constraints, and the problem. Link issues or prototypes.
+    validations:
+      required: true
+
+  - type: textarea
+    id: decision
+    attributes:
+      label: Decision
+      description: One enforceable, imperative statement.
+    validations:
+      required: true
+
+  - type: textarea
+    id: consequences
+    attributes:
+      label: Consequences
+      description: What becomes easier or harder, and which paths are bound?
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: The rejected options and why. This is the anti-relitigation record.
+    validations:
+      required: true
+
+  - type: input
+    id: binds
+    attributes:
+      label: Binds
+      description: Files or sections this decision constrains.
+      placeholder: "index.js (buildDocument), docs/result-contract.md"
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I searched docs/adr/ for an existing or superseded decision.
+          required: true
+        - label: I understand the ADR and its implementation should land in the same PR.
+          required: true

@@ -13,7 +13,7 @@ The project is an early prototype. The design and APIs will change.
 - **Working name:** Quire (`dsh-quire`); Chinese subtitle: 页集.
 - **Version:** `0.1.0` prototype, not published.
 - **License:** MIT (see `LICENSE`).
-- **Repository:** not published yet. `repository`, `homepage`, and `bugs` are intentionally omitted until the maintainer creates the GitHub repository.
+- **Repository:** planned at `Coldwings/dsh-quire`; the local repository is ready but has not been pushed yet.
 - **Compatibility:** built against DeepSeek Harness `0.2.3-alpha.3`; `engines.dsh` currently allows the `0.2.x` line.
 
 ## Why
@@ -36,6 +36,15 @@ Current agent UIs are mostly conversational CLIs or TUIs: the user types, the mo
 - **Constrained executors.** A task session created from the panel is restricted to the `present_result` tool; it cannot edit the workspace or run commands.
 - **Mobile list/detail.** Below 760px the panel switches between a full-height result list and a full-height result detail, with a back control; inputs use a 16px font to avoid iOS zoom, the panel tracks `visualViewport` so the follow-up stays above the keyboard, and the follow-up sends on the keyboard's Enter key when not composing.
 
+## Documentation
+
+- [DESIGN.md](./DESIGN.md) — product principles, interaction model, and architecture.
+- [docs/result-contract.md](./docs/result-contract.md) — `present_result`, page shell, host bridge, `.quire` storage, and `/quire` RPC.
+- [docs/security-model.md](./docs/security-model.md) — sandbox, trust boundaries, RPC authentication, and executor restriction.
+- [docs/adr/README.md](./docs/adr/README.md) — Architecture Decision Records and the T1–T5 trigger list.
+- [CONTRIBUTING.md](./CONTRIBUTING.md), [AGENTS.md](./AGENTS.md), and [GOVERNANCE.md](./GOVERNANCE.md) — contribution, agent, and decision rules.
+- [SECURITY.md](./SECURITY.md) — private vulnerability reporting.
+
 ## Install
 
 Quire is a local DSH bundle. From the DSH Web UI:
@@ -50,9 +59,11 @@ For development, the Host and Client halves are plain JavaScript:
 ```sh
 node --check index.js
 node --check client.js
+node scripts/check-docs.mjs
+npm pack --dry-run
 ```
 
-There is no build step yet.
+There is no build step and no `npm install`.
 
 ## Use
 
@@ -104,6 +115,11 @@ Quire uses DSH's existing session controller, workspace registry, tool registry,
 - A follow-up is a normal user prompt; the user confirms it before it is sent.
 - The Host channel is authenticated by DSH's connection rejection policy.
 
+The full trust model, including the page sandbox and the panel-task restriction,
+is in [docs/security-model.md](./docs/security-model.md). The rationale is in
+[ADR-0002](./docs/adr/0002-host-mediated-result-interactions.md) and
+[ADR-0005](./docs/adr/0005-restrict-panel-task-executors.md).
+
 ## Limitations
 
 - Early prototype; the result format is HTML-only, and Markdown fallback is not implemented yet.
@@ -112,7 +128,10 @@ Quire uses DSH's existing session controller, workspace registry, tool registry,
 - The `present_result` tool is profile-global, so it appears in every session until the bundle is disabled.
 - Task sessions inherit the profile's default agent preset, model, and approval policy. In a profile that asks for approval, a task that reaches an unapproved tool waits until the session is opened or the policy is changed.
 - No task board, queue, scheduling, or cross-workspace automation yet.
-- No build step and no tests yet.
+- No build step, and no unit or browser test suite yet. CI checks JavaScript
+  syntax, documentation/ADR integrity, and the npm package contents.
+- No task scheduler in v1; this is a deliberate scope decision
+  ([ADR-0006](./docs/adr/0006-no-task-scheduler-in-v1.md)).
 
 ## Roadmap
 
@@ -131,6 +150,10 @@ Quire uses DSH's existing session controller, workspace registry, tool registry,
 
 当前是早期原型：只支持 HTML 结果、面板轮询刷新、仅注册工作区可见；暂无任务看板/调度。
 
+技术契约在 [docs/result-contract.md](./docs/result-contract.md)，安全模型在
+[docs/security-model.md](./docs/security-model.md)，架构决策记录在
+[docs/adr/](./docs/adr/README.md)。
+
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](./LICENSE).

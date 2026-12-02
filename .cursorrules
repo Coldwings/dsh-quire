@@ -1,0 +1,9 @@
+Read and follow AGENTS.md. It is the single operational law for AI agents in
+this repository. In particular:
+
+- Do not weaken the result iframe sandbox, CSP, bridge, or /quire authentication.
+- Keep the Host and Client halves of the result contract in sync.
+- Update current-law docs and add an ADR when an ADR trigger applies.
+- Run: node --check index.js && node --check client.js &&
+  node scripts/check-docs.mjs && npm pack --dry-run
+- Do not push or create a remote unless the human explicitly asks.

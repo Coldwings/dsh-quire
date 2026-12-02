@@ -1,0 +1,71 @@
+name: Feature request
+description: Propose a capability or a change in behavior.
+title: "[feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Quire's current scope is a result surface, not a task scheduler. Please
+        explain the user problem first; a proposed implementation is optional.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What are you trying to do, and what makes it hard today?
+      placeholder: "I want to ... but the panel ..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: What should Quire do differently? Keep it observable.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Workarounds, smaller changes, or a different surface.
+    validations:
+      required: false
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Result contract / bridge
+        - Host RPC / storage
+        - Result presentation
+        - Mobile / accessibility
+        - Documentation / governance
+        - Other
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Scope check
+      options:
+        - label: This request is about result presentation or the result/follow-up loop.
+          required: false
+        - label: This request adds a task board, queue, scheduler, or cross-workspace automation.
+          required: false
+        - label: This request adds a presentation DSL or a second server.
+          required: false
+        - label: I have read docs/adr/README.md and this is not a previously rejected direction.
+          required: true
+
+  - type: textarea
+    id: adr
+    attributes:
+      label: Contract impact
+      description: Does this touch the result contract, security model, or RPC? If yes, an ADR may be required.
+    validations:
+      required: false

@@ -6,6 +6,14 @@
   "description": "Quire turns session results into interactive, LLM-generated pages inside DeepSeek Harness.",
   "author": "Coldwings",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Coldwings/dsh-quire.git"
+  },
+  "homepage": "https://github.com/Coldwings/dsh-quire#readme",
+  "bugs": {
+    "url": "https://github.com/Coldwings/dsh-quire/issues"
+  },
   "keywords": [
     "dsh",
     "dsh-plugin",
@@ -20,6 +28,9 @@
   },
   "peerDependencies": {
     "@deepseek-ai/dsh-tools": "^0.2.3-alpha.3"
+  },
+  "scripts": {
+    "check": "node --check index.js && node --check client.js && node scripts/check-docs.mjs"
   },
   "exports": {
     ".": "./index.js",
@@ -37,7 +48,12 @@
     "DESIGN.md",
     "LICENSE",
     "CHANGELOG.md",
-    "CONTRIBUTING.md"
+    "CONTRIBUTING.md",
+    "CODE_OF_CONDUCT.md",
+    "GOVERNANCE.md",
+    "SECURITY.md",
+    "AGENTS.md",
+    "docs"
   ],
   "dsh": {
     "bundle": {

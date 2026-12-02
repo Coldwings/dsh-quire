@@ -1,0 +1,97 @@
+# Security Model
+
+This is the current-law security model for Quire. The rationale is recorded in
+[ADR-0002](./adr/0002-host-mediated-result-interactions.md),
+[ADR-0004](./adr/0004-authenticated-loopback-rpc.md), and
+[ADR-0005](./adr/0005-restrict-panel-task-executors.md).
+
+## Trust boundaries
+
+```text
+DSH shell (trusted)
+  └─ Quire panel (Host-authenticated browser code)
+       └─ result iframe (UNTRUSTED model output)
+            └─ host.select / host.ask / host.action only
+
+Host plugin (trusted, same DSH process)
+  ├─ present_result tool
+  ├─ .quire workspace data
+  └─ authenticated /quire RPC
+```
+
+The result page is the only untrusted executable surface. It is model output and
+must be treated as potentially hostile.
+
+## Page sandbox
+
+- The iframe uses `sandbox="allow-scripts"` and no `allow-same-origin`, so it has
+  an opaque origin and cannot read the DSH page or its storage.
+- The CSP forbids network connections, parent access, forms, nested frames,
+  objects, and base-URI changes. Images and fonts are allowed only as `data:`.
+- The page receives no credentials, cookies, or workspace files.
+- The page may consume CPU and memory inside its own frame; the sandbox limits
+  authority, not resource usage. There is no CPU or memory quota yet.
+- The bridge can only report context. It cannot execute a tool, mutate a session,
+  or persist data.
+
+## User-confirmed follow-up
+
+A selection or action becomes panel state and, when the user sends a follow-up,
+`{ resultId, ...context }` is attached to a normal session prompt. The user sees
+and confirms the prompt. The page never sends a follow-up by itself.
+
+The context is untrusted input. It is truncated by the bridge and the Host and is
+not interpreted as instructions by the Host; it is data in the prompt.
+
+## Host RPC
+
+- `/quire` is registered on the existing DSH web server; there is no second
+  listener, port, or static result directory.
+- Every request is checked with `ctx.connection.requestRejection(req)` before the
+  route runs.
+- `.quire` HTML is read by the authenticated `result` method, not served as a
+  static file.
+- The route lives inside the Host plugin's effect scope; disabling the bundle
+  removes it.
+
+## Panel-created task sessions
+
+A session created by the Quire composer is a presentation task, not a coding
+task:
+
+- The Host resolves the new agent and calls
+  `agent.ctx.tools.restrict({ allow: ['present_result'] })`.
+- The prompt tells the agent not to inspect the workspace, run commands, edit
+  files, or use subagents.
+- If restriction cannot be applied, the prompt is the fallback guard; this is
+  explicitly weaker and should be logged or surfaced in future work.
+- The restriction applies only to sessions created from the panel. A manually
+  created DSH session keeps its normal tools.
+
+The session still inherits the profile's model and approval policy. If the
+profile asks for approval, a restricted task may still stall; the session remains
+visible in DSH for the user to inspect.
+
+## Workspace data
+
+- `.quire/index.json` and `.quire/results/**` can contain workspace data and
+  model output. They are user data, gitignored, and protected by the workspace's
+  filesystem permissions.
+- Quire does not add encryption, redaction, or retention. Do not put secrets in a
+  prompt or result if the workspace is not trusted.
+- Result HTML is readable by anyone who can read the workspace directory.
+- The result index is per workspace; there is no cross-workspace authorization
+  layer beyond DSH's workspace registry.
+
+## Limits and non-goals
+
+- No multi-tenant isolation beyond DSH's process and workspace model.
+- No rate limiting, CPU/memory quota, or result retention policy yet.
+- No promise that a model-generated page is semantically correct, accessible, or
+  safe for a particular data set; the sandbox limits authority, not content.
+- No secrets, tokens, or credentials belong in result pages, prompts, or `.quire`.
+
+## Reporting
+
+Do not open a public issue for a vulnerability. Follow
+[SECURITY.md](../SECURITY.md) and use GitHub private vulnerability reporting.

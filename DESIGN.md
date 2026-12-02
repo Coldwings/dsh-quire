@@ -35,6 +35,9 @@ The first version implements:
 
 The bridge is intentionally smaller than a general RPC: it carries context, not authority.
 
+On narrow screens the panel uses a single-pane list/detail flow rather than
+stacking both surfaces; the rationale and keyboard fit are in ADR-0007.
+
 ## 4. Architecture
 
 ### Host half
@@ -43,6 +46,9 @@ The bridge is intentionally smaller than a general RPC: it carries context, not 
 - Result index: per workspace, read by the panel across registered workspaces.
 - Loopback channel `/quire`: `state`, `create`, `followup`, `result`.
 - Session creation: `ctx.sessionController.create({ workspaceId })` and `prompt`.
+
+The storage, RPC, and executor decisions are recorded in ADR-0003, ADR-0004,
+and ADR-0005.
 
 ### Browser half
 
@@ -62,6 +68,8 @@ LLMs are strongest at HTML/CSS/JS. A proprietary UI DSL is out-of-distribution a
 
 The only structured contract is at the boundary: the `present_result` envelope and the `host.select/ask/action` messages.
 
+The result-medium decision is recorded in ADR-0001.
+
 ## 6. Security
 
 - The result is untrusted model output.
@@ -70,6 +78,9 @@ The only structured contract is at the boundary: the `present_result` envelope a
 - The bridge reports only selection, questions, and action requests.
 - A follow-up is a user-confirmed session prompt.
 - The Host channel is authenticated by DSH's connection rejection policy.
+
+The authority boundary is recorded in ADR-0002; the panel-task restriction is
+ADR-0005.
 
 ## 7. Scope
 
@@ -81,6 +92,8 @@ The first version is deliberately not a task board or scheduler.
 - One result kind: interactive HTML.
 
 Task scheduling is a later orchestration layer; result presentation and interaction are the core hypothesis.
+
+The v1 scope decision is recorded in ADR-0006.
 
 ## 8. Open questions
 
@@ -98,3 +111,13 @@ Task scheduling is a later orchestration layer; result presentation and interact
 3. Streaming/projection updates.
 4. Markdown/file result kinds.
 5. Optional task scheduling and multi-workspace views.
+
+## 10. Decision records
+
+- [ADR-0001](./docs/adr/0001-html-as-the-result-medium.md) — HTML as the result medium.
+- [ADR-0002](./docs/adr/0002-host-mediated-result-interactions.md) — untrusted, host-mediated pages.
+- [ADR-0003](./docs/adr/0003-workspace-local-result-store.md) — workspace-local `.quire` storage.
+- [ADR-0004](./docs/adr/0004-authenticated-loopback-rpc.md) — authenticated loopback RPC.
+- [ADR-0005](./docs/adr/0005-restrict-panel-task-executors.md) — restricted panel executors.
+- [ADR-0006](./docs/adr/0006-no-task-scheduler-in-v1.md) — no scheduler in v1.
+- [ADR-0007](./docs/adr/0007-mobile-single-pane-navigation.md) — single-pane mobile navigation.
