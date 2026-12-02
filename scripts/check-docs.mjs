@@ -49,8 +49,15 @@ const required = [
   'docs/README.md',
   'docs/result-contract.md',
   'docs/security-model.md',
+  'docs/marketplace.md',
   'docs/adr/README.md',
   'docs/adr/template.md',
+  'marketplace/Coldwings__dsh-quire.yml',
+  'marketplace/README.md',
+  'screenshots.json',
+  'assets/icon-180.png',
+  'assets/screenshots/quire-desktop.png',
+  'assets/screenshots/quire-mobile.png',
   '.github/PULL_REQUEST_TEMPLATE.md',
   '.github/ISSUE_TEMPLATE/bug_report.yml',
   '.github/ISSUE_TEMPLATE/feature_request.yml',
@@ -79,7 +86,71 @@ if (packageJson) {
   if (!Array.isArray(packageJson.files) || !packageJson.files.includes('docs')) {
     fail('package.json files must include docs')
   }
+  if (!Array.isArray(packageJson.files) || !packageJson.files.includes('assets')) {
+    fail('package.json files must include assets')
+  }
+  if (!Array.isArray(packageJson.files) || !packageJson.files.includes('screenshots.json')) {
+    fail('package.json files must include screenshots.json')
+  }
 }
+
+// --- publication material -------------------------------------------------
+
+const pngSignature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+const icon = readFileSync(join(root, 'assets', 'icon-180.png'))
+if (icon.length < 24 || !icon.subarray(0, 8).equals(pngSignature)) {
+  fail('assets/icon-180.png is not a PNG')
+} else {
+  const width = icon.readUInt32BE(16)
+  const height = icon.readUInt32BE(20)
+  if (width !== 180 || height !== 180) {
+    fail(`assets/icon-180.png must be 180x180, got ${width}x${height}`)
+  }
+}
+
+let screenshots
+try {
+  screenshots = JSON.parse(read('screenshots.json'))
+} catch (error) {
+  fail(`screenshots.json is not valid JSON: ${error.message}`)
+}
+if (screenshots) {
+  if (!Array.isArray(screenshots) || screenshots.length < 1 || screenshots.length > 8) {
+    fail('screenshots.json must list 1-8 screenshots')
+  } else {
+    for (const path of screenshots) {
+      if (typeof path !== 'string' || path.startsWith('/') || path.includes('..')) {
+        fail(`screenshots.json path must be relative and inside the repo: ${String(path)}`)
+        continue
+      }
+      if (!/\.(png|jpe?g|webp)$/i.test(path)) {
+        fail(`screenshots.json entry is not a raster image: ${path}`)
+        continue
+      }
+      const absolute = join(root, path)
+      if (!existsSync(absolute)) {
+        fail(`screenshots.json entry does not exist: ${path}`)
+        continue
+      }
+      if (statSync(absolute).size === 0) fail(`screenshots.json entry is empty: ${path}`)
+      const bytes = readFileSync(absolute)
+      if (/\.png$/i.test(path) && !bytes.subarray(0, 8).equals(pngSignature)) {
+        fail(`screenshots.json entry is not a PNG: ${path}`)
+      }
+    }
+  }
+}
+
+const catalogEntry = read('marketplace/Coldwings__dsh-quire.yml')
+for (const line of [
+  'url: https://github.com/Coldwings/dsh-quire',
+  'name: Coldwings/dsh-quire',
+  'category: ui',
+  'icon: https://raw.githubusercontent.com/Coldwings/dsh-quire/main/assets/icon-180.png',
+]) {
+  if (!catalogEntry.includes(line)) fail(`marketplace entry is missing: ${line}`)
+}
+if (/^\s*#/m.test(catalogEntry)) fail('marketplace entry must contain data only (no comments)')
 
 // --- ADRs -----------------------------------------------------------------
 
@@ -216,6 +287,8 @@ const markdownFiles = [
   'docs/README.md',
   'docs/result-contract.md',
   'docs/security-model.md',
+  'docs/marketplace.md',
+  'marketplace/README.md',
   'docs/adr/README.md',
   ...adrFiles.map(name => join('docs/adr', name)),
 ]

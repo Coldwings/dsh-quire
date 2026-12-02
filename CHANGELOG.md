@@ -7,3 +7,4 @@
 - Panel-created task sessions are restricted to `present_result`, and their requests are recorded so progress survives a panel reload.
 - Narrow-screen layout now switches between a result list and a full-height result detail instead of stacking both; inputs use 16px type, follow-up Enter sends when not composing, the composer scrolls into view on focus, and the panel follows `visualViewport` so the follow-up stays above the keyboard.
 - Added the project governance scaffold: issue forms, a pull-request template, CODEOWNERS, CI, `AGENTS.md`/`CLAUDE.md`, contributing/security/conduct/governance policies, current-law result and security documents, and an ADR system with seven initial accepted records.
+- Added the community-market publication material: a 180×180 raster icon, sanitized desktop/mobile screenshots, `screenshots.json`, a prepared `awesome-dsh-plugin` catalog entry, and a publication checklist in `docs/marketplace.md`.

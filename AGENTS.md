@@ -25,7 +25,10 @@ icon.svg                 Sidebar/plugin icon
 docs/                    Current-law contracts, security model, ADR case law
   result-contract.md     present_result, page shell, bridge, storage, RPC reads
   security-model.md      Sandbox, bridge, RPC auth, executor restriction
+  marketplace.md         Community-market submission checklist and catalog entry
   adr/                   Architecture Decision Records
+assets/                  Marketplace icon and sanitized screenshots
+marketplace/             The one-file catalog submission (not loaded at runtime)
 scripts/check-docs.mjs   Documentation and repository hygiene checks
 .github/                 Issue/PR templates, CODEOWNERS, CI
 ```
@@ -92,6 +95,10 @@ Search the ADRs — including rejected ones — before re-proposing a direction.
   scripts, or remote images. Inline CSS/JS/SVG/canvas only.
 - **No secrets or user data in git.** Do not commit `.quire/`, result pages,
   tokens, prompts containing credentials, or generated artifacts.
+- **Sanitize publication material.** Marketplace screenshots and examples must
+  use the demo label and demo data; never expose real workspace names, customer
+  data, session identifiers, or another project's source. Keep the prepared
+  catalog entry free of comments and private context.
 - **Keep results workspace-local.** `.quire/index.json` is the per-workspace
   source of truth; do not add a global database in v1.
 - **No scheduler in v1.** Do not add queues, priorities, retries, or
@@ -99,6 +106,18 @@ Search the ADRs — including rejected ones — before re-proposing a direction.
 - **Mobile is a first-class surface.** Below 760px the panel is single-pane;
   form controls are 16px; the follow-up stays above the keyboard; the desktop
   two-pane layout must keep working. See ADR-0007.
+
+## Publication
+
+The project targets the community Plugin Market (`dshmarket`) but is not listed
+yet. The market reads the curated `awesome-dsh-plugin` catalog; the prepared
+one-file submission is in `marketplace/Coldwings__dsh-quire.yml`, and
+`docs/marketplace.md` records the requirements (public repository, `dsh.bundle`,
+`dsh-plugin` topic, one-day repository age, optional npm/release artifact,
+catalog PR). Do not push, create a remote, publish to npm, or open the catalog
+PR unless the human explicitly asks. When publication material changes,
+regenerate the icon/screenshots only from sanitized demo data and rerun
+`docs/marketplace.md` against the catalog's current contributing rules.
 
 ## Verification and environment
 

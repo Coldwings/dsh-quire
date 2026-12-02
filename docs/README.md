@@ -23,6 +23,7 @@ When current-law wording is ambiguous, the newest accepted ADR wins.
 | [DESIGN.md](../DESIGN.md) | Product principles, interaction model, architecture | Living |
 | [result-contract.md](./result-contract.md) | `present_result`, page shell, bridge, result storage and RPC reads | v1 current law |
 | [security-model.md](./security-model.md) | Trust boundaries, iframe sandbox, RPC auth, executor restriction | v1 current law |
+| [marketplace.md](./marketplace.md) | Community Plugin Market listing material and submission checklist | Publication |
 | [adr/](./adr/README.md) | Architecture Decision Records — why the contract is what it is | Living record |
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | Setup, verification, PR expectations | Living |
 | [AGENTS.md](../AGENTS.md) | Operational rules for AI agents | Living |

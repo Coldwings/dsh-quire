@@ -36,11 +36,34 @@ Current agent UIs are mostly conversational CLIs or TUIs: the user types, the mo
 - **Constrained executors.** A task session created from the panel is restricted to the `present_result` tool; it cannot edit the workspace or run commands.
 - **Mobile list/detail.** Below 760px the panel switches between a full-height result list and a full-height result detail, with a back control; inputs use a 16px font to avoid iOS zoom, the panel tracks `visualViewport` so the follow-up stays above the keyboard, and the follow-up sends on the keyboard's Enter key when not composing.
 
+## Screenshots
+
+| Desktop result panel | Mobile result detail |
+|---|---|
+| ![Quire desktop result panel](assets/screenshots/quire-desktop.png) | ![Quire mobile result detail](assets/screenshots/quire-mobile.png) |
+
+The screenshots use a demo workspace label and demo data.
+
+## Marketplace
+
+Quire is being prepared for the community **Plugin Market** (`dshmarket`). The
+market reads the curated `awesome-dsh-plugin` catalog, not the npm registry
+directly. The submission entry, 180px raster icon, screenshots, and checklist
+are ready in this repository:
+
+- [marketplace/Coldwings__dsh-quire.yml](./marketplace/Coldwings__dsh-quire.yml)
+- [docs/marketplace.md](./docs/marketplace.md)
+
+The repository is not listed yet; the checklist records the remaining steps
+(public push, `dsh-plugin` topic, repository age, optional npm publication, and
+the catalog pull request).
+
 ## Documentation
 
 - [DESIGN.md](./DESIGN.md) — product principles, interaction model, and architecture.
 - [docs/result-contract.md](./docs/result-contract.md) — `present_result`, page shell, host bridge, `.quire` storage, and `/quire` RPC.
 - [docs/security-model.md](./docs/security-model.md) — sandbox, trust boundaries, RPC authentication, and executor restriction.
+- [docs/marketplace.md](./docs/marketplace.md) — community-market submission material and checklist.
 - [docs/adr/README.md](./docs/adr/README.md) — Architecture Decision Records and the T1–T5 trigger list.
 - [CONTRIBUTING.md](./CONTRIBUTING.md), [AGENTS.md](./AGENTS.md), and [GOVERNANCE.md](./GOVERNANCE.md) — contribution, agent, and decision rules.
 - [SECURITY.md](./SECURITY.md) — private vulnerability reporting.

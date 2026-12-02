@@ -53,7 +53,9 @@
     "GOVERNANCE.md",
     "SECURITY.md",
     "AGENTS.md",
-    "docs"
+    "docs",
+    "assets",
+    "screenshots.json"
   ],
   "dsh": {
     "bundle": {
