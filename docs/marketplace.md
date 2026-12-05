@@ -54,6 +54,7 @@ Suggested GitHub repository metadata:
 - [x] `category` is a current catalog category (`ui` is the proposed fit).
 - [x] `icon` is a GitHub-hosted raster PNG/JPG/JPEG/WebP.
 - [x] npm package `dsh-quire@0.1.0` is published.
+- [ ] Documentation refresh `dsh-quire@0.1.1` is published.
 - [ ] Clean DSH profile install verified.
 - [x] The catalog entry adds one file and does not edit the generated READMEs.
 - [x] One catalog PR adds at most three entries; this is one.
@@ -61,7 +62,7 @@ Suggested GitHub repository metadata:
 ## Current state
 
 - Public repository: <https://github.com/Coldwings/dsh-quire>, created
-  `2026-12-02T13:24:56Z`. The catalog's one-day age check therefore completes at
+  `2026-12-02T13:24:56Z`. The catalog's one-day age check was satisfied at
   `2026-12-03T13:24:56Z` (2026-12-03 21:24:56 Asia/Shanghai).
 - Topics: `dsh-plugin`, `deepseek-harness`, `deepseek`, `interactive`,
   `generative-ui`, `workbench`.
@@ -69,11 +70,12 @@ Suggested GitHub repository metadata:
 - npm: `dsh-quire@0.1.0` published `2026-12-02T13:55:44Z`; `latest` is `0.1.0`,
   maintainer `coldwings`, tarball verified (34 files). The npm-created
   `0.0.0-stage` placeholder remains in the version list, but it is not `latest`.
-- Catalog PR: pending only the one-day repository age.
+- `0.1.1` is prepared as a documentation-only refresh; it is not published yet.
+- Catalog PR: pending publication of `0.1.1`; the one-day age threshold is
+  already satisfied.
 
 The npm page for `0.1.0` contains the pre-publication README. The GitHub README is
-current; a documentation-only patch release can refresh the npm page later if
-desired.
+current; publishing `0.1.1` will refresh the npm page with the current README.
 
 ## npm account and publication
 
@@ -131,8 +133,8 @@ publish credential; recovery-code login can impose a security hold.
 
 Current state: the Harness npm user is logged in as `coldwings`, with email
 verified and 2FA mode `auth-and-writes`. `dsh-quire@0.1.0` is published and is
-the `latest` dist-tag. Future releases must bump the version; the published
-version cannot be overwritten.
+the `latest` dist-tag; `0.1.1` is prepared locally. Future releases must bump the
+version; a published version cannot be overwritten.
 
 ### 3. Prepare the package
 
@@ -149,7 +151,7 @@ two screenshots) and, if desired, install the local tarball into a clean DSH
 profile:
 
 ```sh
-dsh plugin --profile <test-profile> add /absolute/path/to/dsh-quire-0.1.0.tgz
+dsh plugin --profile <test-profile> add /absolute/path/to/dsh-quire-<version>.tgz
 ```
 
 ### 4. Publish
@@ -192,8 +194,9 @@ rm -f /tmp/quire-npmrc
 After it succeeds, revoke the token in **Access Tokens**. Verify the package
 with the commands below.
 
-The first publish claimed the package name and produced `0.1.0`. Verify every
-release by the artifact, not only the command output:
+The first publish claimed the package name and produced `0.1.0`; `0.1.1` is a
+documentation-only follow-up. Verify every release by the artifact, not only the
+command output:
 
 ```sh
 npm view dsh-quire version dist.tarball
@@ -228,7 +231,7 @@ If npm is not used, attach the `npm pack` artifact to a GitHub Release and add a
 `tarball:` field to the catalog entry:
 
 ```yaml
-tarball: https://github.com/Coldwings/dsh-quire/releases/download/v0.1.0/dsh-quire-0.1.0.tgz
+tarball: https://github.com/Coldwings/dsh-quire/releases/download/v0.1.1/dsh-quire-0.1.1.tgz
 ```
 
 The URL must be an `https` `.tgz` hosted by GitHub Release. A versioned filename

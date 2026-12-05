@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1 — unreleased
+
+- Documentation-only refresh: align the README, npm publication state, and marketplace checklist with the published `0.1.0` package; no runtime behavior changes.
+
 ## 0.1.0 — 2026-12-02
 
 - Initial prototype: a global Quire panel, workspace-scoped requests, an interactive HTML result surface, a `present_result` Host tool, and a loopback Host channel for results, requests, and follow-ups.

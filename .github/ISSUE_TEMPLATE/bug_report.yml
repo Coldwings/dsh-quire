@@ -16,7 +16,7 @@ body:
     attributes:
       label: Quire version or commit
       description: The package version or the commit you are running.
-      placeholder: "0.1.0 / b754ad9"
+      placeholder: "0.1.1 / 84f25c1"
     validations:
       required: true
 

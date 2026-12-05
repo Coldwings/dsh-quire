@@ -1,6 +1,6 @@
 {
   "name": "dsh-quire",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": false,
   "type": "module",
   "description": "Quire turns session results into interactive, LLM-generated pages inside DeepSeek Harness.",
