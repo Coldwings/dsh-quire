@@ -49,12 +49,12 @@ Suggested GitHub repository metadata:
 - [x] `package.json` declares `dsh.bundle` (Quire does).
 - [x] The repository has real, working code.
 - [x] Repository has the `dsh-plugin` topic.
-- [ ] Repository was created at least one day before the catalog PR.
+- [x] Repository was created at least one day before the catalog PR.
 - [x] Description matches the actual behavior; no superlatives.
 - [x] `category` is a current catalog category (`ui` is the proposed fit).
 - [x] `icon` is a GitHub-hosted raster PNG/JPG/JPEG/WebP.
 - [x] npm package `dsh-quire@0.1.0` is published.
-- [ ] Documentation refresh `dsh-quire@0.1.1` is published.
+- [x] Documentation refresh `dsh-quire@0.1.1` is published.
 - [ ] Clean DSH profile install verified.
 - [x] The catalog entry adds one file and does not edit the generated READMEs.
 - [x] One catalog PR adds at most three entries; this is one.
@@ -67,15 +67,11 @@ Suggested GitHub repository metadata:
 - Topics: `dsh-plugin`, `deepseek-harness`, `deepseek`, `interactive`,
   `generative-ui`, `workbench`.
 - CI on `main`: passed (`node --check`, docs/ADR checks, `npm pack --dry-run`).
-- npm: `dsh-quire@0.1.0` published `2026-12-02T13:55:44Z`; `latest` is `0.1.0`,
-  maintainer `coldwings`, tarball verified (34 files). The npm-created
-  `0.0.0-stage` placeholder remains in the version list, but it is not `latest`.
-- `0.1.1` is prepared as a documentation-only refresh; it is not published yet.
-- Catalog PR: pending publication of `0.1.1`; the one-day age threshold is
-  already satisfied.
-
-The npm page for `0.1.0` contains the pre-publication README. The GitHub README is
-current; publishing `0.1.1` will refresh the npm page with the current README.
+- npm: `dsh-quire@0.1.1` published `2026-12-05T06:54:40Z`; `latest` is `0.1.1`,
+  maintainer `coldwings`, tarball verified (34 files). `0.1.0` remains available,
+  and the npm-created `0.0.0-stage` placeholder remains in the version list but
+  is not `latest`. The npm page now carries the current README.
+- Catalog PR: ready; the one-day age threshold is satisfied.
 
 ## npm account and publication
 
@@ -132,9 +128,9 @@ Do not disable 2FA just to publish. Do not use a recovery code as a routine
 publish credential; recovery-code login can impose a security hold.
 
 Current state: the Harness npm user is logged in as `coldwings`, with email
-verified and 2FA mode `auth-and-writes`. `dsh-quire@0.1.0` is published and is
-the `latest` dist-tag; `0.1.1` is prepared locally. Future releases must bump the
-version; a published version cannot be overwritten.
+verified and 2FA mode `auth-and-writes`. `dsh-quire@0.1.1` is published and is
+the `latest` dist-tag. Future releases must bump the version; a published
+version cannot be overwritten.
 
 ### 3. Prepare the package
 

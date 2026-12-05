@@ -1,8 +1,9 @@
 # Changelog
 
-## 0.1.1 — unreleased
+## 0.1.1 — 2026-12-05
 
 - Documentation-only refresh: align the README, npm publication state, and marketplace checklist with the published `0.1.0` package; no runtime behavior changes.
+- Published `dsh-quire@0.1.1` to npm; `latest` points to `0.1.1` and the registry tarball was verified.
 
 ## 0.1.0 — 2026-12-02
 
