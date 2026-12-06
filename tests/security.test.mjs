@@ -35,7 +35,7 @@ async function fixture(t) {
     },
   }
   apply(ctx)
-  const send = async (method = 'create', payload = { workspaceId: 'w', text: 'Report', requestId: 'action-1' }) => {
+  const send = async (method = 'create', payload = { workspaceId: 'w', text: 'Report', requestId: '5096da37-d470-4e30-b433-0e0aa7ac9f30' }) => {
     const res = { writeHead(code) { this.code = code; return this }, end(text) { this.text = text } }
     const req = { method: 'POST', url: '/quire/' + method, async *[Symbol.asyncIterator]() {
       calls.push(['body'])

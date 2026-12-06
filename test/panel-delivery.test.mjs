@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { webcrypto } from 'node:crypto'
 import vm from 'node:vm'
 
 // Render the shipped module, not a copy of its callbacks. Drive events through
@@ -12,7 +13,7 @@ const records = [['w1', 'a'], ['w1', 'b'], ['w2', 'a']].map(([workspaceId, id]) 
 }))
 const state = { workspaces: ['w1', 'w2'].map(id => ({ id, title: id })), results: records, sessions: [], requests: [] }
 
-async function mount() {
+async function mount(initial = state) {
   let Panel, tree, cursor, dirty = true
   const slots = [], effects = [], pending = [], timers = [], listeners = new Map()
   const memo = (fn, deps) => {
@@ -51,7 +52,7 @@ async function mount() {
     matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
     addEventListener: (name, fn) => listeners.set(name, fn), removeEventListener: name => listeners.delete(name),
   }
-  vm.runInNewContext(source, { window, Error, localStorage: { getItem: () => 'w1', setItem() {} },
+  vm.runInNewContext(source, { window, Error, crypto: webcrypto, localStorage: { getItem: () => 'w1', setItem() {} },
     setTimeout: (fn, ms) => timers.push({ fn, ms }), clearTimeout() {},
   })
   function render() {
@@ -72,7 +73,7 @@ async function mount() {
     assert.notEqual(i, -1, `missing ${method} RPC`)
     return pending.splice(i, 1)[0]
   }
-  render(); take('state').ok(state); await flush()
+  render(); take('state').ok(initial); await flush()
   return {
     flush, pick, take,
     open(id) { pick('button', n => n.props.key === id).props.onClick(); render(); return take('result') },
@@ -131,4 +132,31 @@ for (const fails of [true, false]) test(`late follow-up result stays with its or
   p.workspace('w1').ok({ document: 'w1/a' }); await p.flush()
   assert.equal(p.draft().value, 'edited while sending'); assert.equal(p.has('delivery failed'), fails)
   const retry = p.send(); assert.equal(retry.payload.sessionId, 'w1-a'); assert.equal(retry.payload.context.selection.label, 'old selection')
+})
+
+test('retrying a failed create keeps its UUID; abandoning the retry creates no task and the next run gets a new UUID', async () => {
+  const p = await mount()
+  const type = text => p.pick('textarea', n => n.props.placeholder === 'requestPlaceholder').props.onChange({ target: { value: text } })
+  const run = () => { p.pick('button', n => n.children.includes('run')).props.onClick(); return p.take('create') }
+  type('work'); const first = run(); first.fail(); await p.flush()
+  assert.match(first.payload.requestId, /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/)
+  await p.poll(); assert.equal(p.has('delivery failed'), true)
+  const retry = run(); assert.equal(retry.payload.requestId, first.payload.requestId); retry.fail(); await p.flush()
+  p.pick('button', n => n.children.includes('discardAttempt')).props.onClick(); await p.flush()
+  assert.throws(() => p.take('create'), /missing create RPC/)
+  type('work'); const fresh = run(); assert.notEqual(fresh.payload.requestId, first.payload.requestId)
+  fresh.ok({ sessionId: 'new', delivery: 'accepted' }); await p.flush(); assert.equal(p.has('discardAttempt'), false)
+})
+
+test('workspace counts are independent of rows and load-more cannot replace a newer workspace selection', async () => {
+  const summary = [{ id: 'w1', title: 'Busy', resultCount: 300, pendingCount: 100 }, { id: 'w2', title: 'Quiet', resultCount: 1, pendingCount: 1 }]
+  const p = await mount({ ...state, workspaces: summary, results: [records[0]], requests: [] })
+  assert.equal(p.has('Busy (300)'), true); assert.equal(p.has('Quiet (1)'), true); assert.equal(p.has('400'), true)
+  p.pick('button', n => n.children.includes('showMore')).props.onClick(); await p.flush()
+  const stale = p.take('state'); assert.equal(stale.payload.limit, 100); assert.equal(stale.payload.workspaceId, 'w1')
+  p.pick('select').props.onChange({ target: { value: 'w2' } }); await p.flush()
+  const scoped = p.take('state'); assert.equal(scoped.payload.workspaceId, 'w2'); assert.equal(scoped.payload.limit, 50)
+  scoped.ok({ ...state, workspaces: summary, results: [records[2]], requests: [{ workspaceId: 'w2', sessionId: 'pending-b', id: 'pending-b', text: 'Quiet task' }] }); await p.flush()
+  stale.ok({ ...state, workspaces: summary, results: [records[0]], requests: [] }); await p.flush()
+  assert.equal(p.has('w2/a'), true); assert.equal(p.has('Quiet task'), true); assert.equal(p.has('2'), true); assert.equal(p.has('showMore'), false)
 })

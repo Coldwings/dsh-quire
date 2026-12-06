@@ -45,6 +45,7 @@
   },
   "files": [
     "index.js",
+    "request-store.js",
     "session-origin.js",
     "client.js",
     "cordis.patch.yml",

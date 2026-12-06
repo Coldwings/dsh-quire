@@ -95,6 +95,7 @@ Each workspace owns:
 ```text
 .quire/
   index.json
+  receipts/<requestId>.json
   results/
     <sessionId>/
       <resultId>.html
@@ -132,7 +133,10 @@ Each workspace owns:
 - Results are sorted newest first by `createdAt`; a workspace keeps at most 300.
 - Requests make pending work visible after a reload; a workspace keeps at most 100.
 - Writes use a temporary file plus rename and are serialized per workspace.
-- The panel filters a request out once a result with its `sessionId` exists.
+- Only ENOENT starts an empty index. A malformed, unreadable, or unsupported index is reported without replacing it. `state` marks the affected workspace with `indexError`; other workspace lists stay usable.
+- A session's request is no longer pending once *any* retained result in that workspace refers to it, even when the result falls outside the current page.
+- A copied index can display history under its current workspace. A receipt is *not* portable authorization: `create` verifies its original workspace ID before replay and checks the resolved session's live workspace before preparing or dispatching. A copy/re-registration with another workspace ID cannot resume that intent.
+- [ADR-0009](./adr/0009-record-request-delivery-before-dispatch.md): create receipts are separate from the last 100 request cards. They retain a content/intent digest and delivery state, not a duplicate of the prompt. They are not automatically pruned. Keep receipts with the index when backing up or moving a workspace; deleting receipts loses the replay guarantee. One live Host writes a workspace at a time.
 - `.quire/` is user data and is gitignored.
 
 Session-origin records under `.quire/session-origins/` survive index trimming.
@@ -149,12 +153,15 @@ client-request envelope carries an `rpcId`; the server-response envelope carries
 
 | Method | Payload | Result |
 |---|---|---|
-| `state` | `{}` | `{ workspaces, results, requests, sessions }` |
-| `create` | `{ workspaceId, text }` | `{ sessionId }` |
+| `state` | `{ workspaceId?, offset?, limit? }` | `{ workspaces, results, requests, sessions }` |
+| `create` | `{ workspaceId, text, requestId }` | `{ sessionId, delivery: "accepted", warning? }` |
 | `followup` | `{ sessionId, text, context, mode? }` | `{ accepted: true }` |
 | `result` | `{ workspaceId, resultId }` | `{ document }` |
 
 `create` and `followup` accept at most 18,000 characters of request text.
+`requestId` is a caller-generated lowercase UUID: keep it when retrying the same action, never reuse it for different text or intent. Old clients must refresh before sending creates. An acknowledged retry returns the original session; if delivery cannot be confirmed, inspect that session rather than sending again. Pending rows report `delivery` (`prepared`, `unknown`, `accepted`, or `legacy`); an unavailable session snapshot is not proof of running work. A pre-dispatch failure sends no prompt. If allocation itself is interrupted, inspect the workspace before deliberately starting a new action (an empty session may already exist). This is not an exactly-once transaction with DSH. The panel retains the key with its in-memory request, not across a tab reload. Retrying unchanged text after failure reuses its key; explicitly discarding the retry clears the composer and does not dispatch anything.
+
+`state` paginates each workspace's newest results and its pending requests independently (zero-based `offset`, positive `limit` up to 300; defaults 0 and 300). Supplying a workspace ID restricts returned rows to that workspace. Workspace summaries carry `resultCount`, `pendingCount` and `latestResultAt` over the full retained index regardless of page. An unreadable workspace instead carries `indexError` rather than a misleading zero count.
 `followup` supports `mode: "steer"` for a running session; the panel uses the
 default queue mode. The RPC requires successful owner admission by DSH; missing
 verification stops dispatch. `.quire` is never served as a static directory.

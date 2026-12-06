@@ -116,3 +116,4 @@ historical reference is necessary.
 | [0006](./0006-no-task-scheduler-in-v1.md) | Do not add a task scheduler in v1 | accepted |
 | [0007](./0007-mobile-single-pane-navigation.md) | Use single-pane list/detail on narrow screens | accepted |
 | [0008](./0008-verify-host-permissions-before-dispatch.md) | Verify host permissions before dispatch | accepted |
+| [0009](./0009-record-request-delivery-before-dispatch.md) | Record request identity before dispatch and page within the workspace | accepted |
