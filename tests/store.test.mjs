@@ -10,7 +10,7 @@ import { apply } from './helpers/load-host.mjs'
 async function fixture(t) {
   const root = await mkdtemp(join(tmpdir(), 'quire-store-test-'))
   t.after(() => rm(root, { recursive: true, force: true }))
-  const spaces = ['A', 'B'].map(id => ({ id, title: id, path: join(root, id) }))
+  const spaces = ['A', 'B'].map(id => ({ id, title: id, path: join(root, id), headers: [], getSessionHeaders() { return this.headers } }))
   await Promise.all(spaces.map(w => mkdir(join(w.path, '.quire'), { recursive: true })))
   const sessions = [], prompts = [], tools = []
   const { signal } = new AbortController()
@@ -21,6 +21,7 @@ async function fixture(t) {
     create: async ({ workspaceId }) => {
       const sessionId = randomUUID()
       sessions.push(sessionId)
+      spaces.find(w => w.id === workspaceId).headers.push({ id: sessionId })
       live.set(sessionId, { id: sessionId, session: { id: sessionId, header: { cwd: spaces.find(w => w.id === workspaceId).path } },
         ctx: { tools: { restrict: () => () => {}, guard: () => () => {}, getAll: () => tools } },
         followup: message => controller.onDispatch({ sessionId, requestId: message.source.rpcId }),

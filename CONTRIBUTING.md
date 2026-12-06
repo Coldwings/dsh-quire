@@ -47,11 +47,7 @@ node scripts/check-docs.mjs
 npm pack --dry-run
 ```
 
-There is no automated browser suite. For a behavior change, exercise the
-interactive loop in the DSH Web UI: create a request, open the result, select
-something, prefill a follow-up, and send it. For mobile work, test at a narrow
-viewport (390px and 320px) and check the result page, the back control, the
-keyboard-fit behavior, and the desktop two-column layout.
+The Node regression tests do not exercise a live DSH profile. For a change to the session loop, use the [workbench acceptance walk-through](./docs/workbench-smoke.md): continue before the first page exists, keep an older page and its draft stable as another result arrives, and send a reference to the owning session. Check desktop and narrow layouts (390px and 320px). Report the steps actually run; mock tests are not evidence of live browser behavior, keyboard fit or approval handling.
 
 Alongside the code, include:
 

@@ -11,7 +11,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react')
     const h = React.createElement
-    const { useCallback, useEffect, useMemo, useRef, useState } = React
+    const { useCallback, useEffect, useRef, useState } = React
     const NS = 'quire'
     const PANEL_ID = 'quire'
     const RPC = '/quire'
@@ -29,12 +29,8 @@ window.__ModuleLoader__.load({
         allWorkspaces: '全部工作区',
         noWorkspaces: '还没有工作区。请先在 DSH 中添加一个工作区。',
         results: '结果',
-        showMore: '显示更多',
-        discardAttempt: '放弃此次重试，另起请求',
-        unconfirmed: '状态未确认，请查看原会话',
-        notDispatched: '尚未派发',
         noResults: '还没有结果',
-        noResultsHint: '发起一个请求。执行者会用 present_result 工具发布一张可交互页面。',
+        noResultsHint: '工作可在对话中继续；发布的交互页面会出现在这里。',
         resultsElsewhere: '其他工作区有结果：{workspace}，可在上方切换。',
         openSession: '打开会话',
         followUp: '继续追问',
@@ -45,7 +41,7 @@ window.__ModuleLoader__.load({
         back: '返回',
         loading: '加载中……',
         requestStarted: '请求已开始，结果会出现在这里。',
-        sent: '已发送，等待下一个结果……',
+        sent: '已发送至当前会话。',
         error: '出了问题',
         session: '会话',
         result: '结果',
@@ -56,6 +52,20 @@ window.__ModuleLoader__.load({
         noResult: '会话已结束，但没有发布结果',
         refresh: '刷新',
         dismiss: '移除',
+        work: '工作会话', conversation: '对话', resume: '在页集中继续',
+        workPlaceholder: '开始一项工作，或从下方继续已有会话……', startWork: '开始新工作',
+        workPermissions: '在所选工作区新建 DSH 会话，沿用其工具和审批设置。',
+        ready: '成果可查看', newActivity: '会话有新动态', needsInput: '需要你回应',
+        openConversation: '查看对话', viewPage: '查看页面', workingIn: '工作区',
+        nativeUnavailable: '暂时无法载入会话。请重试，或在 DSH 中打开。',
+        editorInSidebar: '此会话已在侧栏中打开。请在那里继续，或先关闭侧栏会话。',
+        previous: '上一页', next: '下一页', idle: '空闲', tryAgain: '重试',
+        chooseWork: '选择会话或成果，或发起一项新工作。',
+        suggestion: '采用此追问建议', discard: '放弃这次重试', uncertain: '派发状态待核实',
+        reviewDraft: '带着引用到原生权限的对话中确认', readonlyPage: '此页可阅读；原会话目前不可继续。',
+        nativePermissions: '在 DSH 中打开（沿用原生权限）', consent: '继续此 DSH 会话（沿用原生权限）',
+        unknownOrigin: '无法确认此会话原有的执行限制。继续前请确认使用当前 DSH 会话权限。',
+        restrictedOrigin: '此会话的权限不适合嵌入原生编辑器。已有页面仍可阅读。',
       },
       en: {
         panel: 'Quire',
@@ -67,12 +77,8 @@ window.__ModuleLoader__.load({
         allWorkspaces: 'All workspaces',
         noWorkspaces: 'No workspaces yet. Add a workspace in DSH first.',
         results: 'Results',
-        showMore: 'Show more',
-        discardAttempt: 'Discard retry and start a new request',
-        unconfirmed: 'Status unconfirmed; inspect the session',
-        notDispatched: 'Not dispatched',
         noResults: 'No results yet',
-        noResultsHint: 'Start a request. The agent will publish an interactive page with the present_result tool.',
+        noResultsHint: 'Work can continue in the conversation. Published pages will appear here.',
         resultsElsewhere: 'Results are available in {workspace}; switch workspaces above.',
         openSession: 'Open session',
         followUp: 'Follow up',
@@ -83,7 +89,7 @@ window.__ModuleLoader__.load({
         back: 'Back',
         loading: 'Loading…',
         requestStarted: 'Request started. The result will appear here.',
-        sent: 'Sent. Waiting for the next result…',
+        sent: 'Sent to this conversation.',
         error: 'Something went wrong',
         session: 'Session',
         result: 'Result',
@@ -94,6 +100,20 @@ window.__ModuleLoader__.load({
         noResult: 'The session ended without publishing a result',
         refresh: 'Refresh',
         dismiss: 'Dismiss',
+        work: 'Work sessions', conversation: 'Conversation', resume: 'Continue in Quire',
+        workPlaceholder: 'Start new work, or continue an existing session below…', startWork: 'Start new work',
+        workPermissions: 'Starts a DSH session in this workspace with its normal tools and approvals.',
+        ready: 'Result available', newActivity: 'New session activity', needsInput: 'Your response is needed',
+        openConversation: 'View conversation', viewPage: 'View page', workingIn: 'Workspace',
+        nativeUnavailable: 'The conversation is unavailable. Retry or open it in DSH.',
+        editorInSidebar: 'This session is open in a sidebar. Continue there, or close that session tab first.',
+        previous: 'Previous', next: 'Next', idle: 'Idle', tryAgain: 'Retry',
+        chooseWork: 'Select a session or a result, or start new work.',
+        suggestion: 'Use suggested question', discard: 'Discard this retry', uncertain: 'Delivery unconfirmed',
+        reviewDraft: 'Review draft in conversation (native permissions)', readonlyPage: 'This page is readable; its session is not available to continue.',
+        nativePermissions: 'Open in DSH (native permissions)', consent: 'Continue using this DSH session’s permissions',
+        unknownOrigin: 'The original execution limits could not be confirmed. Confirm before using the current DSH session permissions.',
+        restrictedOrigin: 'The native editor is not available for this session’s permissions. Published pages remain readable.',
       },
     }
 
@@ -146,6 +166,14 @@ window.__ModuleLoader__.load({
 .quire-actions{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .quire-status{color:var(--dsw-alias-label-secondary,#667085);font-size:12px;min-width:0;overflow-wrap:anywhere}
 .quire-error{color:var(--dsw-alias-state-error-primary,#b42318);font-size:12px;overflow-wrap:anywhere}
+.quire-work-body{flex:1;min-height:0;min-width:0;position:relative;display:flex;flex-direction:column;overflow:hidden}
+.quire-work-body>div{min-height:0;max-width:100%}
+.quire-work-native{flex:1;position:relative;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.quire-work-native>*{flex:1;min-height:0;min-width:0}
+.quire-notices{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:4px 10px;border-bottom:1px solid var(--dsw-alias-border-l2,#e6e8eb)}
+.quire-notices:empty{display:none}
+.quire-notices button,.quire-pager button{font-size:12px;padding:4px 8px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.quire-pager{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px}
 @media (max-width:760px){
   .quire-root{height:100%;max-height:100%;font-size:14px}
   .quire-head{padding:calc(8px + var(--dsh-frame-top-clearance,0px)) 12px 8px;gap:8px}
@@ -245,14 +273,99 @@ window.__ModuleLoader__.load({
         return result.value
       }
 
-      function Panel() {
+      // Session-bound components below receive their hooks from DSH's renderer,
+      // not from the current main Session. Only a user gesture chooses the binding.
+      const chatSlots = { views: ({ renderSlot }) => renderSlot('conversation.session', { view: 'chat' }) }
+      let entryIntent = null
+      function FromSession({ sessionId, useWorkspaces, useSessions }) {
+        const workspace = useWorkspaces(s => !s.archivedSessionIds.includes(sessionId) && s.items.find(w => w.sessionIds.includes(sessionId)))
+        const child = useSessions(s => Boolean(s.byId[sessionId]?.parentId))
+        if (!workspace || child) return null
+        return h('button', { type: 'button', title: t('resume'), onClick: () => {
+          entryIntent = { workspaceId: workspace.workspaceId, sessionId }
+          ctx.layout.selectPanel(PANEL_ID)
+        } }, t('resume'))
+      }
+
+      function WorkContent({ sessionId, useSession, useSessions, useConversation, useSessionRetainInfo,
+        inputActions, renderFactorySlot, page, events, transfer, onTransferred, onConversation, onNative }) {
+        const session = useSession(s => s)
+        const active = useConversation(s => s.activeTargets.size > 0)
+        const summary = useSessions(s => s.byId[sessionId])
+        const retention = useSessionRetainInfo(sessionId)
+        const pending = React.useSyncExternalStore(ctx.uiSession.pendingInteractions.subscribe,
+          () => ctx.uiSession.pendingInteractions.getSnapshot().get(sessionId)?.key || '')
+        const [activityFor, setActivityFor] = useState('')
+        useEffect(() => {
+          setActivityFor('')
+          if (!page || !events) return
+          return events.subscribe(() => {
+            const { change } = events.getSnapshot()
+            // A replay or history prepend is not news. Stream settlement without
+            // an entry abandons the preview and likewise has no reply to show.
+            if ((change.kind === 'settle-assistant' && change.entry) || (change.kind === 'append' &&
+                change.entries.some(({ event }) => event.type === 'assistant/message' || event.type === 'turn/end'))) setActivityFor(page)
+          })
+        }, [page, events])
+        const activity = Boolean(page && activityFor === page)
+        if (page) {
+          if (!pending && !activity && !transfer) return null
+          return h('div', { className: 'quire-notices', 'aria-live': 'polite' },
+            pending || activity ? h('button', { type: 'button', className: 'quire-btn', onClick: onConversation },
+              `${t(pending ? 'needsInput' : 'newActivity')} · ${t('openConversation')}`) : null,
+            transfer ? h('button', { type: 'button', className: 'quire-btn', onClick: () => {
+              const span = inputActions.captureInsertion()
+              // Collapse a retained native editor selection: never replace a user's text/chips.
+              onTransferred(inputActions.insertText('\n' + transfer, { ...span, start: span.end }))
+            } }, t('reviewDraft')) : null)
+        }
+        if (session.removed || session.openState === 'error' || retention?.retainedBy?.sidebarChat) {
+          return h('div', { className: 'quire-empty' },
+            h('p', null, t(retention?.retainedBy?.sidebarChat ? 'editorInSidebar' : 'nativeUnavailable')),
+            h('button', { type: 'button', className: 'quire-btn', onClick: onNative }, t('openSession')))
+        }
+        const started = active || (!session.blank && !session.awaitingFirstTurn) || session.running
+        const hero = !started && !session.promptAttempted && (session.openState === 'open' || summary?.blank === true)
+        const phase = !started && !hero && session.openState === 'loading' ? 'settling' : hero ? 'hero' : 'active'
+        return h('div', { className: 'quire-work-native' }, renderFactorySlot('conversation.content', {
+          variant: 'embedded', phase, hero,
+          // Picking a different workspace in the native blank-session Hero is an
+          // explicit DSH navigation. DSH handles draft transfer via adopt.
+          onWorkspaceSelected: (id, adopt) => ctx.uiWorkspace.openWorkspace(id, adopt),
+        }, { slots: chatSlots }))
+      }
+
+      function SessionArea({ sessionId, SessionProvider, renderSlot, ...owner }) {
+        const [reference, setReference] = useState(null)
+        const [failure, setFailure] = useState('')
+        useEffect(() => {
+          let ref, active = true
+          try {
+            ref = ctx.sessions.retain(sessionId, { source: 'quire', facets: { conversation: true } })
+            setReference(ref)
+            ref.ready.catch(() => { if (active) setFailure(t('nativeUnavailable')) })
+          } catch { setFailure(t('nativeUnavailable')) }
+          return () => { active = false; ref?.release() }
+        }, [sessionId])
+        if (failure) return h('div', { role: 'alert' }, failure)
+        if (!reference || reference.sessionId !== sessionId) return owner.page ? null : h('div', { role: 'status' }, t('loading'))
+        return h(SessionProvider, { session: reference }, renderSlot('quire.work', { ...owner, events: reference.binding.eventSource }))
+      }
+
+      function Panel({ SessionProvider, renderSlot } = {}) {
         const [state, setState] = useState(null)
         const [error, setError] = useState('')
         const [refreshError, setRefreshError] = useState('')
         const [status, setStatus] = useState('')
-        const [workspaceId, setWorkspaceId] = useState(readStoredWorkspace)
-        const [listLimit, setListLimit] = useState(50)
-        const requestIntents = useRef(new Map())
+        const [incoming] = useState(() => entryIntent)
+        const [workspaceId, setWorkspaceId] = useState(() => incoming?.workspaceId || readStoredWorkspace())
+        const [workId, setWorkId] = useState(incoming?.sessionId || '')
+        const [nativeConsent, setNativeConsent] = useState(null)
+        const [offset, setOffset] = useState(0)
+        const navigation = useRef(0)
+        const intents = useRef(new Map())
+        const requestsByWorkspace = useRef(new Map())
+        useEffect(() => { if (entryIntent === incoming) entryIntent = null }, [incoming])
         const [request, setRequest] = useState('')
         const [busy, setBusy] = useState(false)
         const [selected, setSelected] = useState(null)
@@ -266,9 +379,7 @@ window.__ModuleLoader__.load({
           if (!target) return
           setComposers(previous => new Map(previous).set(target, update(previous.get(target) || emptyComposer)))
         }, [])
-        // A delivery receipt belongs to the submitted revision, not a new edit.
-        // Keep failures readable until the user's next send attempt.
-        const editComposer = patch => updateComposer(key, old => ({ ...old, ...patch, sent: false, revision: old.revision + 1 }))
+        const editComposer = patch => updateComposer(key, old => ({ ...old, ...patch, transfer: '', sent: false, revision: old.revision + 1 }))
         const sends = useRef(new Set())
         const opening = useRef(0)
         const activeResult = useRef(null)
@@ -280,7 +391,7 @@ window.__ModuleLoader__.load({
             return false
           }
         })
-        const [detailOpen, setDetailOpen] = useState(false)
+        const [detailOpen, setDetailOpen] = useState(Boolean(incoming))
         const rootRef = useRef(null)
         const iframeRef = useRef(null)
         const draftRef = useRef(null)
@@ -288,10 +399,14 @@ window.__ModuleLoader__.load({
         const chooseWorkspace = useCallback(next => {
           if (next === activeWorkspace.current) return
           activeWorkspace.current = next
+          navigation.current++
           activeResult.current = null
           opening.current++
           setWorkspaceId(next)
-          setListLimit(50)
+          setWorkId('')
+          setNativeConsent(null)
+          setRequest(requestsByWorkspace.current.get(next) || '')
+          setOffset(0)
           setDetailOpen(false)
           setSelected(null)
           setDocumentText('')
@@ -341,14 +456,14 @@ window.__ModuleLoader__.load({
           let timer = 0
           const tick = async () => {
             try {
-              const next = await rpc('state', { workspaceId, limit: listLimit })
+              const next = await rpc('state', { ...(workspaceId ? { workspaceId } : {}), ...(workId ? { sessionId: workId } : {}), offset, limit: 30 })
               if (!alive) return
               setState(next)
               setRefreshError('')
               const workspaces = Array.isArray(next?.workspaces) ? next.workspaces : []
-              if (!workspaces.some(item => item.id === activeWorkspace.current)) {
-                const newest = [...workspaces].sort((a, b) => (b.latestResultAt || 0) - (a.latestResultAt || 0))[0]
-                chooseWorkspace(newest?.id || '')
+              if (!activeWorkspace.current) {
+                const newest = workspaces.reduce((current, item) => item.latestResultAt > (current?.latestResultAt || 0) ? item : current, null)
+                chooseWorkspace(newest?.id || workspaces[0]?.id || '')
               }
             } catch (failure) {
               if (alive) setRefreshError(failure instanceof Error ? failure.message : String(failure))
@@ -360,7 +475,7 @@ window.__ModuleLoader__.load({
             alive = false
             clearTimeout(timer)
           }
-        }, [workspaceId, listLimit])
+        }, [workspaceId, workId, offset])
 
         useEffect(() => {
           try {
@@ -373,7 +488,9 @@ window.__ModuleLoader__.load({
         const openResult = useCallback(async (record) => {
           if (record.workspaceId !== activeWorkspace.current) return
           const generation = ++opening.current
+          navigation.current++
           activeResult.current = resultKey(record)
+          setWorkId(record.sessionId)
           setSelected(record)
           setDetailOpen(true)
           setDocumentText('')
@@ -381,17 +498,26 @@ window.__ModuleLoader__.load({
           setStatus('')
           try {
             const value = await rpc('result', { workspaceId: record.workspaceId, resultId: record.id })
-            if (opening.current === generation) setDocumentText(typeof value?.document === 'string' ? value.document : '')
+              if (opening.current === generation) {
+                if (value?.readOnly) setSelected(current => ({ ...current, readOnly: true }))
+                setDocumentText(typeof value?.document === 'string' ? value.document : '')
+              }
           } catch (failure) {
             if (opening.current === generation) setLoadError(failure instanceof Error ? failure.message : String(failure))
           }
         }, [])
 
-        useEffect(() => {
-          if (!state || selected || mobile) return
-          const first = (state.results || []).filter(item => item.workspaceId === workspaceId)[0]
-          if (first) void openResult(first)
-        }, [state, workspaceId, selected, openResult, mobile])
+        const showConversation = (sessionId) => {
+          navigation.current++
+          opening.current++
+          activeResult.current = null
+          setSelected(null)
+          setDocumentText('')
+          setLoadError('')
+          setStatus('')
+          setWorkId(sessionId)
+          setDetailOpen(true)
+        }
 
         useEffect(() => {
           const onMessage = (event) => {
@@ -404,16 +530,16 @@ window.__ModuleLoader__.load({
               editComposer({ context: { selection: { label, data: limitedData(data.data) } } })
             } else if (data.kind === 'ask') {
               const question = typeof data.question === 'string' ? data.question.slice(0, 18000) : ''
-              const patch = { draft: question }
+              const patch = { question }
               if (data.data !== undefined) {
                 const fromData = data.data && typeof data.data === 'object'
                   && typeof data.data.label === 'string' ? data.data.label.slice(0, 200) : ''
                 const label = fromData || (typeof data.label === 'string' ? data.label.slice(0, 200) : '') || t('selected')
                 patch.context = { selection: { label, data: limitedData(data.data) } }
               }
-              editComposer(patch)
-              const generation = opening.current
-              setTimeout(() => { if (opening.current === generation) draftRef.current?.focus() }, 0)
+              // The frame is untrusted: a message is not proof of a user gesture.
+              // Do not replace typed text, apply new context or steal focus.
+              updateComposer(key, old => ({ ...old, suggestion: patch }))
             } else if (data.kind === 'action') {
               const id = typeof data.id === 'string' ? data.id.slice(0, 64) : ''
               editComposer({ context: { action: { id, payload: limitedData(data.payload) } } })
@@ -425,45 +551,54 @@ window.__ModuleLoader__.load({
 
         const workspaces = state?.workspaces || []
         const results = (state?.results || []).filter(item => item.workspaceId === workspaceId)
-        const currentWorkspace = workspaces.find(item => item.id === workspaceId)
-        const resultsElsewhere = workspaces.find(item => item.id !== workspaceId && item.resultCount)?.title
-        const sessionStates = state?.sessions || []
-        const pendingForWorkspace = (state?.requests || [])
-          .filter(item => item.workspaceId === workspaceId
-            && !results.some(result => result.sessionId === item.sessionId))
-          .map(item => {
-            const session = sessionStates.find(entry => entry.sessionId === item.sessionId)
-            return {
-              ...item,
-              running: !!session?.running,
-              finished: session ? (!session.running && !session.blank) : false,
-            }
-          })
+        const workspace = workspaces.find(w => w.id === workspaceId)
+        const resultsElsewhere = workspaces.find(w => w.id !== workspaceId && w.resultCount)?.title
+        const sessions = (state?.sessions || []).filter(s => s.workspaceId === workspaceId)
+        const work = selected?.readOnly ? undefined : sessions.find(s => s.sessionId === workId)
+        const consentKey = JSON.stringify([workspaceId, workId])
+        // Only the selected row in a scoped state response has an authoritative
+        // origin. A list-only row (or an older host missing the field) is not
+        // an explicitly classified unknown session and cannot grant any action.
+        const origin = work?.origin || 'unloaded'
+        const classified = ['native', 'presentation', 'unknown', 'blocked'].includes(origin)
+        const canReference = classified && origin !== 'blocked' && !selected?.readOnly
+        const consentRequired = origin === 'unknown' && nativeConsent !== consentKey
+        const sessionCanEmbed = Boolean(work && (origin === 'native' || origin === 'unknown' && !consentRequired))
+        const receipts = (state?.requests || []).filter(r => r.workspaceId === workspaceId)
+        const workPages = results.filter(r => r.sessionId === workId)
+        const latestPage = state?.latestSessionResult?.sessionId === workId && state.latestSessionResult.workspaceId === workspaceId
+          ? state.latestSessionResult : workPages[0]
+        const count = workspace?.resultCount ?? results.length
+        const more = offset + 30 < Math.max(count, workspace?.pendingCount || 0)
 
         const createRequest = async () => {
           const text = request.trim()
-          if (!workspaceId || !text || busy) return
+          if (!workspace || workspace.indexError || !text || busy) return
           setBusy(true)
           setError('')
+          const before = navigation.current
           try {
-            // Retry the same user intent after a timeout, not a second task.
-            // Keep the text only in memory, scoped to this composer.
-            let intent = requestIntents.current.get(workspaceId)
+            let intent = intents.current.get(workspaceId)
             if (!intent || intent.text !== text) {
+              // crypto.randomUUID is not exposed on plain HTTP LAN installs.
               const bytes = crypto.getRandomValues(new Uint8Array(16))
               bytes[6] = (bytes[6] & 15) | 64
               bytes[8] = (bytes[8] & 63) | 128
               const hex = Array.from(bytes, n => n.toString(16).padStart(2, '0')).join('')
               const requestId = `${hex.slice(0,8)}-${hex.slice(8,12)}-${hex.slice(12,16)}-${hex.slice(16,20)}-${hex.slice(20)}`
               intent = { workspaceId, text, requestId }
-              requestIntents.current.set(workspaceId, intent)
+              intents.current.set(workspaceId, intent)
             }
-            const value = await rpc('create', intent)
-            requestIntents.current.delete(workspaceId)
-            setRequest('')
-            setStatus(value.warning || t('requestStarted'))
+            const value = await rpc('startWork', intent)
+            intents.current.delete(workspaceId)
+            requestsByWorkspace.current.delete(workspaceId)
+            if (activeWorkspace.current === workspaceId) setRequest('')
+            if (before === navigation.current) {
+              showConversation(value.sessionId)
+              setStatus(value.warning || '')
+            }
           } catch (failure) {
-            setError(failure instanceof Error ? failure.message : String(failure))
+            if (before === navigation.current) setError(failure instanceof Error ? failure.message : String(failure))
           } finally {
             setBusy(false)
           }
@@ -471,16 +606,22 @@ window.__ModuleLoader__.load({
 
         const sendFollowup = async () => {
           const text = draft.trim()
-          if (!selected || activeResult.current !== key || !documentText || !text || sends.current.has(key)) return
+          if (!canReference || !selected || activeResult.current !== key || !documentText || !text || sends.current.has(key)) return
           sends.current.add(key)
           const revision = composer.revision
           updateComposer(key, old => ({ ...old, sending: true, error: '', sent: false }))
           try {
-            await rpc('followup', {
+            const reply = await rpc('followup', {
+              workspaceId: selected.workspaceId,
               sessionId: selected.sessionId,
               text,
               context: { resultId: selected.id, ...(context || {}) },
             })
+            if (reply?.delivery === 'native-draft') {
+              if (reply.sessionId !== selected.sessionId || typeof reply.text !== 'string') throw new Error(t('nativeUnavailable'))
+              updateComposer(key, old => ({ ...old, sending: false, transfer: old.revision === revision ? reply.text : '' }))
+              return
+            }
             updateComposer(key, old => ({ ...old, sending: false, sent: old.revision === revision,
               ...(old.revision === revision ? { draft: '', context: null } : {}),
             }))
@@ -491,13 +632,13 @@ window.__ModuleLoader__.load({
           }
         }
 
-        const openSession = () => {
-          if (!selected) return
+        const openSession = async () => {
+          if (!workId) return
           const uiWorkspace = ctx.get('uiWorkspace')
           if (uiWorkspace && typeof uiWorkspace.openSession === 'function') {
-            uiWorkspace.openSession(selected.sessionId)
+            try { await uiWorkspace.openSession(workId) } catch (failure) { setError(String(failure.message || failure)) }
           } else {
-            setStatus(`${t('session')}: ${selected.sessionId}`)
+            setStatus(`${t('session')}: ${workId}`)
           }
         }
 
@@ -563,7 +704,8 @@ window.__ModuleLoader__.load({
                       value: workspaceId,
                       'aria-label': t('workspace'),
                       onChange: event => chooseWorkspace(event.target.value),
-                    }, workspaces.map(workspace =>
+                    }, workspaceId && !workspace ? h('option', { value: workspaceId, disabled: true }, t('workspaceMissing')) : null,
+                    workspaces.map(workspace =>
                       h('option', { key: workspace.id, value: workspace.id },
                         workspace.resultCount > 0
                           ? `${workspace.title} (${workspace.resultCount})`
@@ -572,49 +714,48 @@ window.__ModuleLoader__.load({
                 h('textarea', {
                   className: 'quire-textarea',
                   value: request,
+                  'aria-describedby': 'quire-start-permissions',
                   rows: mobile ? 2 : 3,
-                  placeholder: t('requestPlaceholder'),
-                  disabled: workspaces.length === 0,
-                  onChange: event => setRequest(event.target.value),
+                  placeholder: t('workPlaceholder'),
+                  disabled: busy || !workspace || !!workspace.indexError,
+                  onChange: event => { requestsByWorkspace.current.set(workspaceId, event.target.value); setRequest(event.target.value) },
                   onFocus: keepVisible,
                   onKeyDown: event => {
-                    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+                    if (event.key === 'Enter' && !event.nativeEvent?.isComposing && (event.ctrlKey || event.metaKey)) {
                       event.preventDefault()
                       void createRequest()
                     }
                   },
                 }),
+                h('small', { id: 'quire-start-permissions', className: 'quire-card-meta' }, t('workPermissions')),
                 h('div', { className: 'quire-row', style: { justifyContent: 'flex-end' } },
-                  !busy && requestIntents.current.has(workspaceId) ? h('button', {
+                  intents.current.has(workspaceId) && !busy ? h('button', {
                     type: 'button', className: 'quire-btn', onClick: () => {
-                      requestIntents.current.delete(workspaceId)
-                      setRequest('')
-                      setError('')
+                      intents.current.delete(workspaceId); requestsByWorkspace.current.delete(workspaceId); setError(''); setRequest('')
                     },
-                  }, t('discardAttempt')) : null,
+                  }, t('discard')) : null,
                   h('button', {
                     type: 'button',
                     className: 'quire-btn primary',
-                    disabled: busy || !workspaceId || !request.trim(),
+                    disabled: busy || !workspace || !!workspace.indexError || !request.trim(),
                     onClick: () => void createRequest(),
-                  }, busy ? t('running') : t('run')),
+                  }, busy ? t('running') : t('startWork')),
                 ),
-              ),
-              h('div', { className: 'quire-list-head' },
-                h('span', null, t('results')),
-                h('span', null, currentWorkspace?.indexError ? '—' : String((currentWorkspace?.resultCount || 0) + (currentWorkspace?.pendingCount || 0))),
               ),
               h('div', { className: 'quire-list' },
-                pendingForWorkspace.map(item =>
-                  h('div', { className: 'quire-pending', key: `pending-${item.id}` },
-                    h('span', { className: 'quire-card-title' }, item.text),
-                    h('span', { className: 'quire-card-meta' }, item.delivery === 'prepared' ? t('notDispatched')
-                      : item.delivery === 'unknown' || (!item.running && !item.finished) ? `${t('unconfirmed')}: ${item.sessionId}`
-                      : item.running ? t('running') : t('noResult')),
-                  ),
-                ),
-                currentWorkspace?.indexError ? h('div', { className: 'quire-error', role: 'alert' }, currentWorkspace.indexError) :
-                results.length === 0 && pendingForWorkspace.length === 0
+                h('div', { className: 'quire-list-head' }, t('work')),
+                state?.sessionListError ? h('p', { role: 'alert' }, state.sessionListError) : null,
+                sessions.map(s => h('button', { type: 'button', key: `work-${s.sessionId}`,
+                  className: `quire-card${s.sessionId === workId && !selected ? ' is-active' : ''}`,
+                  onClick: () => showConversation(s.sessionId),
+                }, h('span', { className: 'quire-card-title' }, s.title || s.sessionId),
+                  h('span', { className: 'quire-card-meta' }, `${t(s.running ? 'running' : 'idle')} · ${formatTime(s.updatedAt)}`))),
+                receipts.filter(r => !sessions.some(s => s.sessionId === r.sessionId) || ['unknown','prepared'].includes(r.delivery))
+                  .map(r => h('div', { className: 'quire-pending', key: r.id }, r.text, ' · ',
+                    r.delivery === 'accepted' ? t('session') : t('uncertain'), ' · ', r.sessionId)),
+                h('div', { className: 'quire-list-head' }, h('span', null, t('results')), h('span', null, String(count))),
+                workspace?.indexError ? h('p', { role: 'alert' }, String(workspace.indexError)) : null,
+                results.length === 0 && !offset
                   ? h('div', { className: 'quire-empty' },
                     h('h2', null, t('noResults')),
                     h('p', null, resultsElsewhere
@@ -633,31 +774,46 @@ window.__ModuleLoader__.load({
                         [item.workspaceTitle, formatTime(item.createdAt)].filter(Boolean).join(' · ')),
                     ),
                   ),
-                (currentWorkspace?.resultCount > results.length || currentWorkspace?.pendingCount > pendingForWorkspace.length) && listLimit < 300
-                  ? h('button', { type: 'button', className: 'quire-btn', onClick: () => setListLimit(n => Math.min(n + 50, 300)) }, t('showMore'))
-                  : null,
+                more || offset ? h('div', { className: 'quire-pager' },
+                  h('button', { type: 'button', className: 'quire-btn', disabled: !offset, onClick: () => setOffset(Math.max(0, offset - 30)) }, t('previous')),
+                  h('button', { type: 'button', className: 'quire-btn', disabled: !more, onClick: () => setOffset(offset + 30) }, t('next'))) : null,
               ),
             ) : null,
             showDetail ? h('section', { className: 'quire-detail' },
-              selected
+              workId
                 ? h(React.Fragment, null,
                   h('div', { className: 'quire-detail-head' },
                     mobile
                       ? h('button', {
                         type: 'button',
                         className: 'quire-btn quire-back',
-                        onClick: () => setDetailOpen(false),
+                        onClick: () => { navigation.current++; setDetailOpen(false) },
                         'aria-label': t('back'),
                       }, '←')
                       : null,
                     h('div', { className: 'quire-detail-title' },
-                      h('h2', { title: selected.title }, selected.title),
+                      h('h2', { title: selected?.title || work?.title || workId }, selected?.title || work?.title || t('conversation')),
                       h('div', { className: 'quire-card-meta' },
-                        [selected.workspaceTitle, `${t('session')} ${shortId(selected.sessionId)}`].filter(Boolean).join(' · ')),
+                        [workspace?.title, work?.title || shortId(workId)].filter(Boolean).join(' · ')),
                     ),
-                    h('button', { type: 'button', className: 'quire-btn', onClick: openSession }, t('openSession')),
+                    h('button', { type: 'button', className: 'quire-btn', disabled: !classified, onClick: openSession }, t(origin === 'native' ? 'openSession' : 'nativePermissions')),
                   ),
-                  h('div', { className: 'quire-frame-wrap' },
+                  h('div', { className: 'quire-notices' },
+                    selected && work ? h('button', { type: 'button', className: 'quire-btn', onClick: () => showConversation(workId) }, t('openConversation')) : null,
+                    latestPage && latestPage.id !== selected?.id ? h('button', { type: 'button', className: 'quire-btn',
+                      onClick: () => void openResult(latestPage) }, `${t('ready')} · ${latestPage.title}`) : null,
+                    mobile && (refreshError || error || status) ? h('span', { role: 'status' }, error || refreshError || status) : null),
+                  work && (selected && canReference || sessionCanEmbed) && SessionProvider && renderSlot ? h(SessionArea, { key: workId, SessionProvider, renderSlot, sessionId: workId,
+                    page: key, transfer: origin === 'unknown' ? composer.transfer : '', onTransferred: success => {
+                      if (!success) { updateComposer(key, old => ({ ...old, error: t('nativeUnavailable') })); return }
+                      setNativeConsent(consentKey); editComposer({ transfer: '', error: '' }); showConversation(workId)
+                    }, onNative: openSession, onConversation: () => showConversation(workId) })
+                    : work && !classified ? h('p', { role: 'status' }, t('loading'))
+                    : work && !selected && !sessionCanEmbed ? h('div', { className: 'quire-empty' },
+                      h('p', null, t(consentRequired ? 'unknownOrigin' : 'restrictedOrigin')),
+                      consentRequired ? h('button', { type: 'button', className: 'quire-btn', onClick: () => setNativeConsent(consentKey) }, t('consent')) : null)
+                    : h('p', { role: 'status', className: 'quire-card-meta' }, state?.sessionListError || t(selected ? 'readonlyPage' : state ? 'nativeUnavailable' : 'loading')),
+                  selected ? h('div', { className: 'quire-frame-wrap' },
                     documentText
                       ? h('iframe', {
                         key, ref: iframeRef,
@@ -669,8 +825,13 @@ window.__ModuleLoader__.load({
                         onLoad: onFrameLoad,
                       })
                       : h('div', { className: 'quire-frame-state', role: loadError ? 'alert' : 'status' }, loadError || t('loading')),
-                  ),
-                  h('div', { className: 'quire-followup' },
+                  ) : null,
+                  selected && !selected.readOnly ? h('div', { className: 'quire-followup' },
+                    composer.suggestion ? h('button', { type: 'button', className: 'quire-btn',
+                      onClick: () => { const s = composer.suggestion; editComposer({ draft: [draft, s.question].filter(Boolean).join('\n'),
+                        ...(s.context ? { context: s.context } : {}), suggestion: null }); draftRef.current?.focus() },
+                      style: { overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'left' },
+                    }, `${t('suggestion')} · ${composer.suggestion.question}`) : null,
                     contextLabel
                       ? h('div', { className: 'quire-context' },
                         h('span', null, `${t('selected')}: ${contextLabel}`),
@@ -700,15 +861,15 @@ window.__ModuleLoader__.load({
                       h('button', {
                         type: 'button',
                         className: 'quire-btn primary',
-                        disabled: !documentText || composer.sending || !draft.trim(),
+                        disabled: !canReference || !documentText || composer.sending || !draft.trim(),
                         onClick: () => void sendFollowup(),
                       }, t('send')),
                     ),
-                  ),
+                  ) : null,
                 )
                 : h('div', { className: 'quire-empty' },
                   h('h2', null, t('emptyTitle')),
-                  h('p', null, t('emptyBody')),
+                  h('p', null, t('chooseWork')),
                 ),
             ) : null,
           ),
@@ -719,7 +880,12 @@ window.__ModuleLoader__.load({
         name: 'main',
         key: PANEL_ID,
         locale: NS,
+        children: { 'quire.work': { kind: 'single', scope: 'session' } },
       }, Panel))
+      ctx.slots.inject('quire.work', () => ctx.slots.register({ name: 'quire.work', locale: NS }, WorkContent))
+      ctx.slots.inject('conversation.session.header.actions', () => ctx.slots.register({
+        name: 'conversation.session.header.actions', id: 'quire.continue', locale: NS,
+      }, FromSession))
 
       ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
         name: 'sidebar.panellist',
@@ -738,7 +904,7 @@ window.__ModuleLoader__.load({
     }
 
     return {
-      inject: ['slots', 'connection', 'locale', 'layout'],
+      inject: ['slots', 'connection', 'locale', 'layout', 'sessions', 'uiSession', 'uiWorkspace', 'workspaces'],
       apply,
     }
   },

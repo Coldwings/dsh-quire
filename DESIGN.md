@@ -4,14 +4,14 @@
 
 Current agent interfaces are conversational CLIs or TUIs: a composer, a transcript, and read-only Markdown. Quire changes the unit of interaction from the **message** to the **result**.
 
-- A session is an execution thread.
+- A workspace-bound Harness session owns the conversation, tools and approvals.
 - A result is a page: a report, a dashboard, a comparison, a form, an interface.
 - A panel is the GUI surface where results are started, read, and operated.
-- Chat remains available as the terminal: useful for ambiguity, planning, and execution traces.
+- Chat is the native conversation, available before the first page and after the last one.
 
 ## 2. Principles
 
-1. **Result-first.** The panel's primary content is the result, not the transcript.
+1. **Pages when useful.** Start new work or continue a selected session; a page is an optional artifact, not an execution mode.
 2. **Session as substrate.** Reuse DSH's sessions, tools, workspaces, models, and persistence; do not build a parallel task runtime.
 3. **Independent entry.** A global main panel, not a conversation side panel.
 4. **Workspace is explicit.** A request is created in a workspace; results live under that workspace.
@@ -23,17 +23,20 @@ Current agent interfaces are conversational CLIs or TUIs: a composer, a transcri
 ## 3. Interaction model
 
 ```
-request → session → result → interaction → context → follow-up → new result
+user → selected workspace/session → ordinary reply, clarification, or page
+user opens page → selects context → confirms follow-up → same session
 ```
 
 The first version implements:
 
 - `host.select(label, data)` — the page reports a meaningful selection.
-- `host.ask(question, data)` — the page pre-fills a follow-up.
+- `host.ask(question, data)` — the page suggests a follow-up for the user to apply.
 - `host.action(id, payload)` — the page requests a host action; the user confirms.
 - a context bar in the result detail, and a follow-up composer.
 
 The bridge is intentionally smaller than a general RPC: it carries context, not authority.
+
+Browsing an old page does not rewind the session. A new page or pending input is a notice, not a navigation event: the reader keeps the current view, focus and draft until they choose otherwise.
 
 On narrow screens the panel uses a single-pane list/detail flow rather than
 stacking both surfaces; the rationale and keyboard fit are in ADR-0007.
@@ -44,16 +47,15 @@ stacking both surfaces; the rationale and keyboard fit are in ADR-0007.
 
 - `present_result` tool: validates an HTML page, injects the bridge and CSP, writes `.quire/results/<session>/<id>.html`, updates `.quire/index.json`.
 - Result index: per workspace, read by the panel across registered workspaces.
-- Loopback channel `/quire`: `state`, `create`, `followup`, `result`.
-- Session creation: `ctx.sessionController.create({ workspaceId })` and `prompt`.
+- Loopback channel `/quire`: `state`, `startWork`, `followup`, `result`, and the separate legacy `create` endpoint.
+- `startWork` starts ordinary work in the chosen workspace. Legacy `create` must enforce presentation-only tools before dispatch or decline; the panel does not expose a mode switch.
 
-The storage, RPC, and executor decisions are recorded in ADR-0003, ADR-0004,
-and ADR-0008.
+For storage, RPC, delivery receipts and session authority, see ADR-0003, ADR-0004, ADR-0009 and ADR-0010.
 
 ### Browser half
 
 - Sidebar entry + `main` panel.
-- Request composer with a workspace picker.
+- Workspace picker, explicit start/resume navigation, and the native session conversation (including questions and approvals).
 - Result list and detail.
 - Sandboxed iframe with the host bridge.
 - Context bar and follow-up composer.
@@ -79,8 +81,7 @@ The result-medium decision is recorded in ADR-0001.
 - A follow-up is a user-confirmed session prompt.
 - The Host channel requires a live owner peer admitted by DSH.
 
-The authority boundary is recorded in ADR-0002; the panel-task restriction is
-ADR-0008.
+ADR-0002 defines page authority; ADR-0010 defines session continuity without granting pages new authority.
 
 ## 7. Scope
 
@@ -118,6 +119,7 @@ The v1 scope decision is recorded in ADR-0006.
 - [ADR-0002](./docs/adr/0002-host-mediated-result-interactions.md) — untrusted, host-mediated pages.
 - [ADR-0003](./docs/adr/0003-workspace-local-result-store.md) — workspace-local `.quire` storage.
 - [ADR-0004](./docs/adr/0004-authenticated-loopback-rpc.md) — authenticated loopback RPC.
-- [ADR-0008](./docs/adr/0008-verify-host-permissions-before-dispatch.md) — verify Host permissions before dispatch.
 - [ADR-0006](./docs/adr/0006-no-task-scheduler-in-v1.md) — no scheduler in v1.
 - [ADR-0007](./docs/adr/0007-mobile-single-pane-navigation.md) — single-pane mobile navigation.
+- [ADR-0009](./docs/adr/0009-record-request-delivery-before-dispatch.md) — durable request identities and workspace pagination.
+- [ADR-0010](./docs/adr/0010-continue-work-in-its-harness-session.md) — ordinary workspace sessions with optional pages; legacy dispatch stays gated.

@@ -70,7 +70,8 @@ export async function createOnce({ workspace, requestId, text, intent = 'present
         await save({ digest, sessionId, delivery: 'prepared' })
       }
       binding = await prepare(sessionId)
-      const record = { id: requestId, workspaceId: workspace.id, sessionId, text, createdAt: Date.now(), receipted: true }
+      const record = { id: requestId, workspaceId: workspace.id, sessionId, text, createdAt: Date.now(), receipted: true,
+        origin: intent === 'work' ? 'native' : 'presentation' }
       index.requests = [record, ...index.requests.filter(item => item.id !== requestId)].slice(0, 100)
       await writeIndex(workspace.path, index)
       // Commit the ambiguity marker *before* calling the external queue. Never
