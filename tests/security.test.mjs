@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -126,4 +126,22 @@ test('unknown provenance is not treated as native; a confirmed native origin pre
   assert.equal(await readSessionOrigin(f.path, 's'), 'native')
   assert.equal(JSON.parse((await f.send('followup', payload)).text).result.ok, true)
   assert.deepEqual(f.calls, [['body'], ['body'], ['controller-prompt', 's']])
+})
+
+test('metadata recovery never promotes a known presentation session to native', async t => {
+  const f = await fixture(t)
+  f.observeSession(f.agent.session)
+  assert.equal(JSON.parse((await f.send()).text).result.ok, true)
+  const dir = join(f.path, '.quire', 'session-origins')
+  const [name] = await readdir(dir)
+  const marker = join(dir, name)
+  await rm(marker)
+  await f.getTool().execute({ title: 'Another', html: '<p>Demo</p>' }, { agent: f.agent })
+  assert.equal(await readSessionOrigin(f.path, 's'), 'presentation')
+  // Simulate conflicting restored provenance: the retained request still binds.
+  await rm(marker)
+  await writeSessionOrigin(f.path, 's', 'native')
+  const reply = await f.send('followup', { sessionId: 's', text: 'More' })
+  assert.match(JSON.parse(reply.text).result.error.message, /conflicting/i)
+  assert.equal(f.calls.some(([kind]) => kind === 'controller-prompt'), false)
 })

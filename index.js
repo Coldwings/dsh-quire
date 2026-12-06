@@ -230,7 +230,10 @@ export function apply(ctx) {
     exec.signal?.throwIfAborted()
 
     const sessionId = exec.agent.session.id
-    if (freshSessions.has(exec.agent.session) && !(await readSessionOrigin(workspace.path, sessionId))) {
+    if (guardedAgents.has(exec.agent)) {
+      // Metadata recovery must never relabel a known restricted agent as native.
+      await writeSessionOrigin(workspace.path, sessionId, 'presentation')
+    } else if (freshSessions.has(exec.agent.session) && !(await readSessionOrigin(workspace.path, sessionId))) {
       await writeSessionOrigin(workspace.path, sessionId, 'native')
     }
     const resultId = randomUUID()
@@ -420,6 +423,7 @@ export function apply(ctx) {
     try {
       const { agent } = await ctx.sessionController.resolveAgent(sessionId)
       if (!agent || agent.id !== sessionId) throw new Error('Unavailable agent')
+      freshSessions.delete(agent.session)
       const tools = agent.ctx.tools
       // restrict masks inherited registrations only. Local registrations (or a
       // program root) can still be visible: verify the actual agent's registry.
@@ -461,8 +465,9 @@ export function apply(ctx) {
     const workspace = await workspaceForCwd(resolved?.agent?.session?.header?.cwd)
     if (!workspace) throw new Error('Cannot verify the session workspace. Open the session in DSH to continue.')
     let origin = await readSessionOrigin(workspace.path, sessionId)
-    if (!origin && (await readIndex(workspace.path)).requests.some(request => request.sessionId === sessionId)) {
-      await writeSessionOrigin(workspace.path, sessionId, 'presentation')
+    if (guardedAgents.has(resolved.agent) || (await readIndex(workspace.path)).requests.some(request => request.sessionId === sessionId)) {
+      if (origin === 'native') throw new Error('Conflicting session origin. Open the session in DSH to continue.')
+      if (!origin) await writeSessionOrigin(workspace.path, sessionId, 'presentation')
       origin = 'presentation'
     }
     if (origin === 'presentation') {
