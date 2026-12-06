@@ -82,6 +82,12 @@ bridge cannot call tools, mutate a session, read the parent, or persist data.
 draft. They do not send anything. The user confirms a follow-up; the resulting
 prompt carries `{ resultId, ...context }` to the same session.
 
+In the panel, the workspace/result pair owns the displayed document, draft,
+selection, and follow-up feedback. Changing pages cannot retarget a pending
+send. Late page reads are ignored, and late send acknowledgements cannot erase
+newer edits. A send is reported as successful only after Host acknowledgement;
+a failed send leaves the draft and error available through background refreshes.
+
 ## Storage
 
 Each workspace owns:

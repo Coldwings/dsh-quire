@@ -15,6 +15,8 @@ window.__ModuleLoader__.load({
     const NS = 'quire'
     const PANEL_ID = 'quire'
     const RPC = '/quire'
+    const resultKey = record => record && JSON.stringify([record.workspaceId, record.id])
+    const emptyComposer = { draft: '', context: null, revision: 0, sending: false, sent: false, error: '' }
 
     const DICT = {
       zh: {
@@ -238,14 +240,29 @@ window.__ModuleLoader__.load({
       function Panel() {
         const [state, setState] = useState(null)
         const [error, setError] = useState('')
+        const [refreshError, setRefreshError] = useState('')
         const [status, setStatus] = useState('')
         const [workspaceId, setWorkspaceId] = useState(readStoredWorkspace)
         const [request, setRequest] = useState('')
         const [busy, setBusy] = useState(false)
         const [selected, setSelected] = useState(null)
         const [documentText, setDocumentText] = useState('')
-        const [context, setContext] = useState(null)
-        const [draft, setDraft] = useState('')
+        const [loadError, setLoadError] = useState('')
+        const [composers, setComposers] = useState(() => new Map())
+        const key = resultKey(selected)
+        const composer = composers.get(key) || emptyComposer
+        const { draft, context } = composer
+        const updateComposer = useCallback((target, update) => {
+          if (!target) return
+          setComposers(previous => new Map(previous).set(target, update(previous.get(target) || emptyComposer)))
+        }, [])
+        // A delivery receipt belongs to the submitted revision, not a new edit.
+        // Keep failures readable until the user's next send attempt.
+        const editComposer = patch => updateComposer(key, old => ({ ...old, ...patch, sent: false, revision: old.revision + 1 }))
+        const sends = useRef(new Set())
+        const opening = useRef(0)
+        const activeResult = useRef(null)
+        const activeWorkspace = useRef(workspaceId)
         const [mobile, setMobile] = useState(() => {
           try {
             return window.matchMedia('(max-width: 760px)').matches
@@ -257,6 +274,20 @@ window.__ModuleLoader__.load({
         const rootRef = useRef(null)
         const iframeRef = useRef(null)
         const draftRef = useRef(null)
+
+        const chooseWorkspace = useCallback(next => {
+          if (next === activeWorkspace.current) return
+          activeWorkspace.current = next
+          activeResult.current = null
+          opening.current++
+          setWorkspaceId(next)
+          setDetailOpen(false)
+          setSelected(null)
+          setDocumentText('')
+          setLoadError('')
+          setError('')
+          setStatus('')
+        }, [])
 
         useEffect(() => {
           let query
@@ -302,17 +333,16 @@ window.__ModuleLoader__.load({
               const next = await rpc('state')
               if (!alive) return
               setState(next)
-              setError('')
-              setWorkspaceId(current => {
-                const workspaces = Array.isArray(next?.workspaces) ? next.workspaces : []
-                if (workspaces.some(item => item.id === current)) return current
+              setRefreshError('')
+              const workspaces = Array.isArray(next?.workspaces) ? next.workspaces : []
+              if (!workspaces.some(item => item.id === activeWorkspace.current)) {
                 const newest = Array.isArray(next?.results)
                   ? next.results.find(item => workspaces.some(workspace => workspace.id === item.workspaceId))
                   : undefined
-                return newest?.workspaceId || workspaces[0]?.id || ''
-              })
+                chooseWorkspace(newest?.workspaceId || workspaces[0]?.id || '')
+              }
             } catch (failure) {
-              if (alive) setError(failure instanceof Error ? failure.message : String(failure))
+              if (alive) setRefreshError(failure instanceof Error ? failure.message : String(failure))
             }
             if (alive) timer = setTimeout(tick, 2000)
           }
@@ -332,16 +362,19 @@ window.__ModuleLoader__.load({
         }, [workspaceId])
 
         const openResult = useCallback(async (record) => {
+          if (record.workspaceId !== activeWorkspace.current) return
+          const generation = ++opening.current
+          activeResult.current = resultKey(record)
           setSelected(record)
           setDetailOpen(true)
           setDocumentText('')
-          setContext(null)
+          setLoadError('')
           setStatus('')
           try {
             const value = await rpc('result', { workspaceId: record.workspaceId, resultId: record.id })
-            setDocumentText(typeof value?.document === 'string' ? value.document : '')
+            if (opening.current === generation) setDocumentText(typeof value?.document === 'string' ? value.document : '')
           } catch (failure) {
-            setError(failure instanceof Error ? failure.message : String(failure))
+            if (opening.current === generation) setLoadError(failure instanceof Error ? failure.message : String(failure))
           }
         }, [])
 
@@ -354,30 +387,32 @@ window.__ModuleLoader__.load({
         useEffect(() => {
           const onMessage = (event) => {
             const frame = iframeRef.current
-            if (!frame || event.source !== frame.contentWindow) return
+            if (activeResult.current !== key || !frame || event.source !== frame.contentWindow) return
             const data = event.data
             if (!data || data.source !== 'quire') return
             if (data.kind === 'select') {
               const label = typeof data.label === 'string' ? data.label.slice(0, 200) : ''
-              setContext({ selection: { label, data: limitedData(data.data) } })
+              editComposer({ context: { selection: { label, data: limitedData(data.data) } } })
             } else if (data.kind === 'ask') {
               const question = typeof data.question === 'string' ? data.question.slice(0, 18000) : ''
-              setDraft(question)
+              const patch = { draft: question }
               if (data.data !== undefined) {
                 const fromData = data.data && typeof data.data === 'object'
                   && typeof data.data.label === 'string' ? data.data.label.slice(0, 200) : ''
                 const label = fromData || (typeof data.label === 'string' ? data.label.slice(0, 200) : '') || t('selected')
-                setContext({ selection: { label, data: limitedData(data.data) } })
+                patch.context = { selection: { label, data: limitedData(data.data) } }
               }
-              setTimeout(() => draftRef.current?.focus(), 0)
+              editComposer(patch)
+              const generation = opening.current
+              setTimeout(() => { if (opening.current === generation) draftRef.current?.focus() }, 0)
             } else if (data.kind === 'action') {
               const id = typeof data.id === 'string' ? data.id.slice(0, 64) : ''
-              setContext({ action: { id, payload: limitedData(data.payload) } })
+              editComposer({ context: { action: { id, payload: limitedData(data.payload) } } })
             }
           }
           window.addEventListener('message', onMessage)
           return () => window.removeEventListener('message', onMessage)
-        }, [selected?.id])
+        }, [key])
 
         const workspaces = state?.workspaces || []
         const results = (state?.results || []).filter(item => item.workspaceId === workspaceId)
@@ -421,32 +456,24 @@ window.__ModuleLoader__.load({
 
         const sendFollowup = async () => {
           const text = draft.trim()
-          if (!selected || !text || busy) return
-          setBusy(true)
-          setError('')
-          setStatus(t('sent'))
+          if (!selected || activeResult.current !== key || !documentText || !text || sends.current.has(key)) return
+          sends.current.add(key)
+          const revision = composer.revision
+          updateComposer(key, old => ({ ...old, sending: true, error: '', sent: false }))
           try {
             await rpc('followup', {
               sessionId: selected.sessionId,
               text,
               context: { resultId: selected.id, ...(context || {}) },
             })
-            setDraft('')
-            setContext(null)
+            updateComposer(key, old => ({ ...old, sending: false, sent: old.revision === revision,
+              ...(old.revision === revision ? { draft: '', context: null } : {}),
+            }))
           } catch (failure) {
-            setError(failure instanceof Error ? failure.message : String(failure))
+            updateComposer(key, old => ({ ...old, sending: false, error: failure instanceof Error ? failure.message : String(failure) }))
           } finally {
-            setBusy(false)
+            sends.current.delete(key)
           }
-        }
-
-        const chooseWorkspace = (next) => {
-          setWorkspaceId(next)
-          setDetailOpen(false)
-          setSelected(null)
-          setDocumentText('')
-          setContext(null)
-          setStatus('')
         }
 
         const openSession = () => {
@@ -504,8 +531,8 @@ window.__ModuleLoader__.load({
               h('div', { className: 'quire-sub' }, t('emptyTitle')),
             ),
             h('div', { className: 'quire-head-right' },
-              error
-                ? h('span', { className: 'quire-error', role: 'alert' }, error)
+              error || refreshError
+                ? h('span', { className: 'quire-error', role: 'alert' }, error || refreshError)
                 : h('span', null, status),
             ),
           ),
@@ -605,7 +632,7 @@ window.__ModuleLoader__.load({
                   h('div', { className: 'quire-frame-wrap' },
                     documentText
                       ? h('iframe', {
-                        ref: iframeRef,
+                        key, ref: iframeRef,
                         className: 'quire-frame',
                         title: selected.title,
                         sandbox: 'allow-scripts',
@@ -613,13 +640,13 @@ window.__ModuleLoader__.load({
                         srcDoc: documentText,
                         onLoad: onFrameLoad,
                       })
-                      : h('div', { className: 'quire-frame-state' }, t('loading')),
+                      : h('div', { className: 'quire-frame-state', role: loadError ? 'alert' : 'status' }, loadError || t('loading')),
                   ),
                   h('div', { className: 'quire-followup' },
                     contextLabel
                       ? h('div', { className: 'quire-context' },
                         h('span', null, `${t('selected')}: ${contextLabel}`),
-                        h('button', { type: 'button', onClick: () => setContext(null), 'aria-label': t('clear') }, '×'),
+                        h('button', { type: 'button', onClick: () => editComposer({ context: null }), 'aria-label': t('clear') }, '×'),
                       )
                       : null,
                     h('textarea', {
@@ -628,7 +655,7 @@ window.__ModuleLoader__.load({
                       value: draft,
                       rows: 2,
                       placeholder: t('followUpPlaceholder'),
-                      onChange: event => setDraft(event.target.value),
+                      onChange: event => editComposer({ draft: event.target.value }),
                       onFocus: keepVisible,
                       enterKeyHint: 'send',
                       onKeyDown: event => {
@@ -640,11 +667,12 @@ window.__ModuleLoader__.load({
                       },
                     }),
                     h('div', { className: 'quire-actions' },
-                      h('span', { className: error ? 'quire-error' : 'quire-status' }, error || status),
+                      h('span', { className: composer.error ? 'quire-error' : 'quire-status', role: composer.error ? 'alert' : 'status' },
+                        composer.error || (composer.sent ? t('sent') : '')),
                       h('button', {
                         type: 'button',
                         className: 'quire-btn primary',
-                        disabled: busy || !draft.trim(),
+                        disabled: !documentText || composer.sending || !draft.trim(),
                         onClick: () => void sendFollowup(),
                       }, t('send')),
                     ),
