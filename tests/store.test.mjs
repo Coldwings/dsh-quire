@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { chmod, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { chmod, cp, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
@@ -10,7 +10,7 @@ import { apply } from './helpers/load-host.mjs'
 async function fixture(t) {
   const root = await mkdtemp(join(tmpdir(), 'quire-store-test-'))
   t.after(() => rm(root, { recursive: true, force: true }))
-  const spaces = ['A', 'B'].map(id => ({ id, title: id, path: join(root, id) }))
+  const spaces = ['A', 'B'].map(id => ({ id, title: id, path: join(root, id), headers: [], getSessionHeaders() { return this.headers } }))
   await Promise.all(spaces.map(w => mkdir(join(w.path, '.quire'), { recursive: true })))
   const sessions = [], prompts = [], tools = []
   const { signal } = new AbortController()
@@ -21,6 +21,7 @@ async function fixture(t) {
     create: async ({ workspaceId }) => {
       const sessionId = randomUUID()
       sessions.push(sessionId)
+      spaces.find(w => w.id === workspaceId).headers.push({ id: sessionId })
       live.set(sessionId, { id: sessionId, session: { id: sessionId, header: { cwd: spaces.find(w => w.id === workspaceId).path } },
         ctx: { tools: { restrict: () => () => {}, guard: () => () => {}, getAll: () => tools } },
         followup: message => controller.onDispatch({ sessionId, requestId: message.source.rpcId }),
@@ -168,6 +169,43 @@ test('an in-flight duplicate or ambiguous acknowledgement cannot spawn another t
   assert.match((await rpc('create', intent)).error.message, /Delivery unconfirmed/)
   assert.equal(prompts.length, 1)
   assert.equal(sessions.length, 1)
+})
+
+for (const status of ['prepared', 'unknown', 'accepted']) test(`a copied ${status} receipt never authorizes replay in its new workspace`, async t => {
+  const { spaces, rpc, index, controller, sessions, prompts, mount } = await fixture(t)
+  const intent = { workspaceId: 'A', text: 'transfer', requestId: randomUUID() }
+  if (status === 'prepared') controller.rename = () => mkdir(index('A'))
+  if (status === 'unknown') controller.onDispatch = prompt => { prompts.push(prompt); throw new Error('ack lost') }
+  const result = await rpc('create', intent)
+  assert.equal(result.ok, status === 'accepted')
+  if (status === 'prepared') await rm(index('A'), { recursive: true })
+  await cp(join(spaces[0].path, '.quire'), join(spaces[1].path, '.quire'), { recursive: true })
+  mount()
+  const calls = prompts.length
+  let resolved = false
+  controller.resolveAgent = () => { resolved = true; throw Error('must not resolve another workspace receipt') }
+  const copy = await rpc('create', { ...intent, workspaceId: 'B' })
+  assert.equal(copy.ok, false); assert.match(copy.error.message, /another workspace/)
+  assert.equal(resolved, false); assert.equal(prompts.length, calls); assert.equal(sessions.length, 1)
+})
+
+test('prepared receipt cannot touch an agent whose live workspace no longer matches', async t => {
+  const { spaces, rpc, index, controller, sessions, prompts, mount } = await fixture(t)
+  const intent = { workspaceId: 'A', text: 'transfer', requestId: randomUUID() }
+  controller.rename = () => mkdir(index('A'))
+  assert.equal((await rpc('create', intent)).ok, false)
+  await rm(index('A'), { recursive: true })
+  const origins = join(spaces[0].path, '.quire', 'session-origins')
+  await rm(origins, { recursive: true })
+  const { agent } = await controller.resolveAgent(sessions[0])
+  agent.session.header.cwd = spaces[1].path
+  let changed = false
+  controller.rename = agent.ctx.tools.restrict = () => { changed = true }
+  mount()
+  const retry = await rpc('create', intent)
+  assert.match(retry.error.message, /cannot verify the session workspace/)
+  assert.equal(changed, false); assert.equal(prompts.length, 0); assert.equal(sessions.length, 1)
+  await assert.rejects(readdir(origins), { code: 'ENOENT' })
 })
 
 test('workspace paging keeps a quiet workspace visible, counts full history and excludes off-page completed requests', async t => {

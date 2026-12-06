@@ -10,7 +10,7 @@ import { readSessionOrigin, writeSessionOrigin } from '../session-origin.js'
 async function fixture(t) {
   const path = await mkdtemp(join(tmpdir(), 'quire-security-'))
   t.after(() => rm(path, { recursive: true, force: true }))
-  const workspace = { id: 'w', title: 'Demo', path }
+  const workspace = { id: 'w', title: 'Demo', path, getSessionHeaders: () => [{ id: 's' }] }
   const calls = []
   let registered, route, guard, observeSession
   const agent = { id: 's', session: { id: 's', firstLiveSeq: 0, header: { cwd: path, isSeeded: false } },
@@ -28,9 +28,9 @@ async function fixture(t) {
     tools: { register(def) { registered = def } }, effect: fn => fn(),
     on(event, record) { if (event === 'session/created') observeSession = record },
     agents: { get: () => agent },
-    workspaceRegistry: { get: () => workspace, resolveByPath: () => workspace, list: () => [workspace] },
+    workspaceRegistry: { get: () => workspace, resolveByPath: () => workspace, list: () => [workspace], archivedSessionIds: [] },
     sessionController: {
-      create: () => ({ sessionId: agent.id }), resolveAgent: () => ({ agent }),
+      create: () => ({ sessionId: agent.id }), resolveAgent: () => ({ agent }), list: () => ({ items: [{ sessionId: 's' }] }),
       rename() {}, prompt(input) { calls.push(['controller-prompt', input.sessionId]) },
     },
   }
@@ -112,15 +112,18 @@ test('presentation follow-up on a resumed agent must obtain fresh restrictions',
   const f = await fixture(t)
   await writeSessionOrigin(f.path, 's', 'presentation')
   delete f.agent.ctx.tools.guard
-  const reply = await f.send('followup', { sessionId: 's', text: 'More' })
+  const reply = await f.send('followup', { workspaceId: 'w', sessionId: 's', text: 'More' })
   assert.equal(JSON.parse(reply.text).result.ok, false)
+  assert.match(JSON.parse(reply.text).result.error.message, /verify presentation-only/)
   assert.equal(f.calls.some(([name]) => name.includes('prompt')), false)
 })
 
 test('unknown provenance is not treated as native; a confirmed native origin preserves host policy', async t => {
   const f = await fixture(t)
-  const payload = { sessionId: 's', text: 'More' }
-  assert.equal(JSON.parse((await f.send('followup', payload)).text).result.ok, false)
+  const payload = { workspaceId: 'w', sessionId: 's', text: 'More' }
+  assert.deepEqual(JSON.parse((await f.send('followup', payload)).text).result.value,
+    { delivery: 'native-draft', sessionId: 's', text: 'More' })
+  assert.equal(f.calls.some(([name]) => name.includes('prompt')), false)
   f.observeSession(f.agent.session)
   await f.getTool().execute({ title: 'Example', html: '<p>Demo</p>' }, { agent: f.agent })
   assert.equal(await readSessionOrigin(f.path, 's'), 'native')
@@ -141,7 +144,7 @@ test('metadata recovery never promotes a known presentation session to native', 
   // Simulate conflicting restored provenance: the retained request still binds.
   await rm(marker)
   await writeSessionOrigin(f.path, 's', 'native')
-  const reply = await f.send('followup', { sessionId: 's', text: 'More' })
+  const reply = await f.send('followup', { workspaceId: 'w', sessionId: 's', text: 'More' })
   assert.match(JSON.parse(reply.text).result.error.message, /conflicting/i)
   assert.equal(f.calls.some(([kind]) => kind === 'controller-prompt'), false)
 })

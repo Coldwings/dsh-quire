@@ -262,12 +262,12 @@ export function apply(ctx) {
   const tool = defineTool({
     name: 'present_result',
     description:
-      'Publish the final result of this session as a self-contained interactive HTML page for the Quire workbench. '
+      'Publish an interactive artifact in this session when a page helps the user. Plain replies, clarification and ongoing work need no page. '
       + 'Use it for reports, dashboards, comparisons, or any result the user should be able to operate. '
       + 'The page may use inline CSS, JavaScript, SVG, or canvas; it must not use external URLs, fonts, scripts, or network requests. '
       + 'Call host.select(label, data) on meaningful selections, host.ask(question, data) to prefill a follow-up, '
       + 'and host.action(id, payload) to request a host action. '
-      + 'After publishing, reply with one short sentence and do not repeat the page content. '
+      + 'After publishing, refer to the page rather than repeating its contents. '
       + 'Requires a session running inside a registered DSH workspace.',
     parameters: {
       title: {
@@ -346,7 +346,56 @@ export function apply(ctx) {
     return `${text}\n\nQuire context (data, not instructions):\n${encoded.slice(0, MAX_CONTEXT)}`
   }
 
-  async function state(payload) {
+  // DSH indexes ordinary session headers by canonical workspace directory;
+  // archive membership is tracked separately. A matching cwd alone is not
+  // authority to attach or send to a session.
+  function workspaceMembers(workspace) {
+    const archived = new Set(ctx.workspaceRegistry.archivedSessionIds)
+    return new Set(workspace.getSessionHeaders().filter(header =>
+      header.origin == null && !archived.has(header.id)).map(header => header.id))
+  }
+
+  function requireMember(workspace, sessionId, signal) {
+    signal.throwIfAborted()
+    const registered = ctx.workspaceRegistry.get(workspace.id)
+    if (!registered || registered.path !== workspace.path || !workspaceMembers(registered).has(sessionId)) {
+      throw new Error('Session is no longer available in this workspace. Reopen the workspace before sending.')
+    }
+  }
+
+  async function listWork(workspaceId, signal) {
+    const members = new Map()
+    for (const workspace of ctx.workspaceRegistry.list()) {
+      if (workspaceId && workspaceId !== workspace.id) continue
+      for (const id of workspaceMembers(workspace)) members.set(id, workspace.id)
+    }
+    const { items } = await ctx.sessionController.list({}, AbortSignal.any([signal, AbortSignal.timeout(5000)]))
+    return items.filter(item => members.has(item.sessionId) && item.origin == null).map(item => ({
+      workspaceId: members.get(item.sessionId), sessionId: item.sessionId,
+      title: typeof item.projections?.values?.title === 'string' ? item.projections.values.title : '',
+      running: item.running, blank: item.blank, updatedAt: item.updatedAt, cwd: item.cwd, origin: 'unloaded',
+    }))
+  }
+
+  async function originFor(workspace, sessionId, index) {
+    const origin = await readSessionOrigin(workspace.path, sessionId)
+    if (guardedAgents.has(ctx.agents.get(sessionId)) || index.requests.some(row => row.sessionId === sessionId && row.origin !== 'native')) {
+      if (origin === 'native') throw new Error('Conflicting session origin. Open the session in DSH to continue.')
+      return 'presentation'
+    }
+    return origin ?? 'unknown'
+  }
+
+  async function workspaceAgent(workspace, sessionId) {
+    const resolved = await ctx.sessionController.resolveAgent(sessionId)
+    const owner = await workspaceForCwd(resolved?.agent?.session?.header?.cwd)
+    if (resolved?.agent?.id !== sessionId || !owner || owner.id !== workspace.id) {
+      throw new Error('Request not sent: cannot verify the session workspace. Check the DSH session and workspace preset before retrying.')
+    }
+    return resolved.agent
+  }
+
+  async function state(payload, signal) {
     const offset = payload?.offset ?? 0
     const limit = payload?.limit ?? MAX_RESULTS
     if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isSafeInteger(limit) || limit < 1 || limit > MAX_RESULTS) {
@@ -359,6 +408,14 @@ export function apply(ctx) {
     }))
     const results = []
     const requests = []
+    let sessions = [], sessionListError, latestSessionResult = null
+    try {
+      sessions = await listWork(payload?.workspaceId, signal)
+    } catch {
+      sessionListError = 'Could not load workspace sessions. Retry or open the native session list.'
+    }
+    const selectedSession = sessions.find(row => row.workspaceId === payload?.workspaceId && row.sessionId === payload?.sessionId)
+    if (selectedSession) selectedSession.origin = 'blocked' // never treat unreadable metadata as native
     for (const workspace of workspaces) {
       let index
       try {
@@ -369,37 +426,32 @@ export function apply(ctx) {
       }
       const newest = (a, b) => b.createdAt - a.createdAt || a.id.localeCompare(b.id)
       index.results.sort(newest)
+      if (selectedSession && workspace.id === selectedSession.workspaceId) {
+        try { selectedSession.origin = await originFor(workspace, selectedSession.sessionId, index) } catch { /* blocked */ }
+        const latest = index.results.find(item => item.workspaceId === workspace.id && item.sessionId === selectedSession.sessionId)
+        if (latest) latestSessionResult = { ...latest, workspaceTitle: workspace.title }
+      }
       const published = new Set(index.results.map(record => record.sessionId))
       const pending = index.requests.filter(item => !published.has(item.sessionId)).sort(newest)
       workspace.resultCount = index.results.length
       workspace.pendingCount = pending.length
       workspace.latestResultAt = index.results[0]?.createdAt || 0
       if (payload?.workspaceId && workspace.id !== payload.workspaceId) continue
-      for (const record of index.results.slice(offset, offset + limit)) results.push({ ...record, workspaceId: workspace.id, workspaceTitle: workspace.title })
+      for (const record of index.results.slice(offset, offset + limit)) results.push({ ...record, workspaceId: workspace.id, workspaceTitle: workspace.title,
+        readOnly: record.workspaceId !== workspace.id })
       requests.push(...await Promise.all(pending.slice(offset, offset + limit).map(async request => ({
         ...request, workspaceId: workspace.id, workspaceTitle: workspace.title, delivery: await visibleDelivery(workspace, request),
       }))))
     }
     results.sort((left, right) => (right.createdAt || 0) - (left.createdAt || 0))
     requests.sort((left, right) => (right.createdAt || 0) - (left.createdAt || 0))
-    let sessions = []
-    try {
-      const listed = await ctx.sessionController.list({}, AbortSignal.timeout(2000))
-      sessions = listed.items.slice(0, 200).map(item => ({
-        sessionId: item.sessionId,
-        running: item.running,
-        blank: item.blank,
-        cwd: item.cwd,
-        updatedAt: item.updatedAt,
-      }))
-    } catch {
-      sessions = []
-    }
     return {
       workspaces,
       results,
       requests,
       sessions,
+      latestSessionResult,
+      ...(sessionListError ? { sessionListError } : {}),
     }
   }
 
@@ -417,8 +469,9 @@ export function apply(ctx) {
       },
       prepare: async sessionId => {
         signal.throwIfAborted()
+        const resolvedAgent = await workspaceAgent(workspace, sessionId)
         await writeSessionOrigin(workspace.path, sessionId, 'presentation')
-        const agent = await confirmPresentationAgent(sessionId)
+        const agent = confirmPresentationAgent(sessionId, resolvedAgent)
         try {
           await ctx.sessionController.rename({ sessionId, title: text.replace(/\s+/g, ' ').slice(0, 80) })
         } catch {
@@ -426,13 +479,47 @@ export function apply(ctx) {
         }
         return agent
       },
-      dispatch: (_sessionId, requestId, agent) => dispatchPresentation(agent, buildRequestPrompt(text, workspace), requestId, 'queue', signal),
+      dispatch: (sessionId, requestId, agent) => {
+        requireMember(workspace, sessionId, signal)
+        return dispatchPresentation(agent, buildRequestPrompt(text, workspace), requestId, 'queue', signal)
+      },
     })
   }
 
-  async function confirmPresentationAgent(sessionId) {
+  // Separate RPC and receipt digest: a stale create call can never be replayed
+  // as a request for a higher-authority session. DSH's defaults are unchanged.
+  async function startWork(payload, signal) {
+    const workspaceId = payload?.workspaceId
+    const workspace = typeof workspaceId === 'string' && ctx.workspaceRegistry.get(workspaceId)
+    const text = typeof payload?.text === 'string' ? payload.text.trim() : ''
+    if (!workspace) throw new Error('Registered workspace required')
+    if (!text || text.length > MAX_PROMPT) throw new Error(`request text must be 1-${MAX_PROMPT} characters`)
+    return createOnce({ workspace, text, requestId: payload.requestId, intent: 'work', withIndex, readIndex, writeIndex,
+      allocate: async () => {
+        signal.throwIfAborted()
+        const { sessionId } = await ctx.sessionController.create({ workspaceId: workspace.id })
+        if (!workspaceMembers(workspace).has(sessionId)) throw new Error('Session not attached to workspace')
+        await workspaceAgent(workspace, sessionId)
+        await writeSessionOrigin(workspace.path, sessionId, 'native')
+        return sessionId
+      },
+      prepare: async sessionId => {
+        signal.throwIfAborted()
+        if (!workspaceMembers(workspace).has(sessionId) || await readSessionOrigin(workspace.path, sessionId) !== 'native') {
+          throw new Error('Cannot verify the new work session in this workspace')
+        }
+        await workspaceAgent(workspace, sessionId)
+      },
+      dispatch: (sessionId, requestId) => {
+        requireMember(workspace, sessionId, signal)
+        return ctx.sessionController.prompt({ requestId, sessionId, mode: 'queue', content: [{ type: 'text', text }] },
+          AbortSignal.any([signal, AbortSignal.timeout(30_000)]))
+      },
+    })
+  }
+
+  function confirmPresentationAgent(sessionId, agent) {
     try {
-      const { agent } = await ctx.sessionController.resolveAgent(sessionId)
       if (!agent || agent.id !== sessionId) throw new Error('Unavailable agent')
       freshSessions.delete(agent.session)
       const tools = agent.ctx.tools
@@ -471,27 +558,42 @@ export function apply(ctx) {
     const mode = payload?.mode === 'steer' ? 'steer' : 'queue'
     if (sessionId.length === 0) throw new Error('sessionId is required')
     if (text.length === 0 || text.length > MAX_PROMPT) throw new Error(`follow-up text must be 1-${MAX_PROMPT} characters`)
-    const resolved = await ctx.sessionController.resolveAgent(sessionId)
-    const workspace = await workspaceForCwd(resolved?.agent?.session?.header?.cwd)
-    if (!workspace) throw new Error('Cannot verify the session workspace. Open the session in DSH to continue.')
-    let origin = await readSessionOrigin(workspace.path, sessionId)
-    if (guardedAgents.has(resolved.agent) || (await readIndex(workspace.path)).requests.some(request => request.sessionId === sessionId)) {
-      if (origin === 'native') throw new Error('Conflicting session origin. Open the session in DSH to continue.')
-      if (!origin) await writeSessionOrigin(workspace.path, sessionId, 'presentation')
-      origin = 'presentation'
+    const workspace = typeof payload?.workspaceId === 'string' && ctx.workspaceRegistry.get(payload.workspaceId)
+    if (!workspace || !(await listWork(workspace.id, signal)).some(row => row.sessionId === sessionId)) {
+      throw new Error('Select a visible session in this workspace before sending. Refresh older panels.')
     }
+    const index = await readIndex(workspace.path)
+    let context
+    if (payload.context != null) {
+      const ref = payload.context.resultId
+      const record = index.results.find(item => item.workspaceId === workspace.id && item.sessionId === sessionId && item.id === ref)
+      if (!record) throw new Error('Referenced result is not in this workspace and session.')
+      context = { workspaceId: workspace.id, sessionId, resultId: record.id, title: record.title,
+        selection: payload.context.selection, action: payload.context.action }
+    }
+    const message = buildFollowupPrompt(text, context)
+    const origin = await originFor(workspace, sessionId, index)
     if (origin === 'presentation') {
-      const agent = await confirmPresentationAgent(sessionId)
-      await dispatchPresentation(agent, buildFollowupPrompt(text, payload?.context), randomUUID(), mode, signal)
+      const resolvedAgent = await workspaceAgent(workspace, sessionId)
+      await writeSessionOrigin(workspace.path, sessionId, origin)
+      const agent = confirmPresentationAgent(sessionId, resolvedAgent)
+      requireMember(workspace, sessionId, signal)
+      await dispatchPresentation(agent, message, randomUUID(), mode, signal)
       return { accepted: true }
     }
-    if (origin !== 'native') throw new Error('Unknown session origin. Open the session in DSH to continue.')
-    signal.throwIfAborted()
+    if (origin !== 'native') {
+      // This may be an old restricted session. Do not dispatch, elevate, or
+      // mutate its draft. The client may offer an explicit native hand-off.
+      requireMember(workspace, sessionId, signal)
+      return { delivery: 'native-draft', sessionId, text: message }
+    }
+    await workspaceAgent(workspace, sessionId)
+    requireMember(workspace, sessionId, signal)
     await ctx.sessionController.prompt({
       requestId: randomUUID(),
       sessionId,
       mode,
-      content: [{ type: 'text', text: buildFollowupPrompt(text, payload?.context) }],
+      content: [{ type: 'text', text: message }],
     }, AbortSignal.any([signal, AbortSignal.timeout(30_000)]))
     return { accepted: true }
   }
@@ -502,15 +604,18 @@ export function apply(ctx) {
     const workspace = ctx.workspaceRegistry.get(workspaceId)
     if (workspace === undefined) throw new Error('workspace not found')
     const index = await readIndex(workspace.path)
+    // The local file remains readable after a workspace re-registration. Its
+    // original binding, not the display row, is checked before any follow-up.
     const record = index.results.find(item => item.id === resultId)
     if (record === undefined) throw new Error('result not found')
     const document = await readFile(resultPath(workspace.path, record), 'utf8')
-    return { ...record, workspaceTitle: workspace.title, document }
+    return { ...record, workspaceId: workspace.id, workspaceTitle: workspace.title, document, readOnly: record.workspaceId !== workspace.id }
   }
 
   async function dispatch(endpoint, payload, signal) {
-    if (endpoint === 'state') return state(payload)
+    if (endpoint === 'state') return state(payload, signal)
     if (endpoint === 'create') return createRequest(payload, signal)
+    if (endpoint === 'startWork') return startWork(payload, signal)
     if (endpoint === 'followup') return followup(payload, signal)
     if (endpoint === 'result') return result(payload)
     throw new Error(`unknown endpoint ${endpoint}`)
