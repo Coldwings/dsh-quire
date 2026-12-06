@@ -112,8 +112,11 @@ test('failed follow-up and its draft survive successful polling until a retry is
   p.draft().onChange({ target: { value: 'why?' } }); const call = p.send()
   assert.equal(p.has('sent'), false); call.fail(); await p.flush(); await p.poll()
   assert.equal(p.has('sent'), false); assert.equal(p.has('delivery failed'), true); assert.equal(p.draft().value, 'why?')
+  p.draft().onChange({ target: { value: 'updated retry' } })
+  assert.equal(p.has('delivery failed'), true)
   p.send().ok({ accepted: true }); await p.flush()
   assert.equal(p.has('sent'), true); assert.equal(p.has('delivery failed'), false); assert.equal(p.draft().value, '')
+  p.draft().onChange({ target: { value: 'another question' } }); assert.equal(p.has('sent'), false)
 })
 
 for (const fails of [true, false]) test(`late follow-up result stays with its origin (reject=${fails})`, async () => {

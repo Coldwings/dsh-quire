@@ -256,7 +256,9 @@ window.__ModuleLoader__.load({
           if (!target) return
           setComposers(previous => new Map(previous).set(target, update(previous.get(target) || emptyComposer)))
         }, [])
-        const editComposer = patch => updateComposer(key, old => ({ ...old, ...patch, revision: old.revision + 1 }))
+        // A delivery receipt belongs to the submitted revision, not a new edit.
+        // Keep failures readable until the user's next send attempt.
+        const editComposer = patch => updateComposer(key, old => ({ ...old, ...patch, sent: false, revision: old.revision + 1 }))
         const sends = useRef(new Set())
         const opening = useRef(0)
         const activeResult = useRef(null)
