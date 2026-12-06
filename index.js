@@ -417,8 +417,13 @@ export function apply(ctx) {
       },
       prepare: async sessionId => {
         signal.throwIfAborted()
+        const resolved = await ctx.sessionController.resolveAgent(sessionId)
+        const owner = await workspaceForCwd(resolved?.agent?.session?.header?.cwd)
+        if (resolved?.agent?.id !== sessionId || !owner || owner.id !== workspace.id) {
+          throw new Error('Request not sent: cannot verify the session workspace. Check the DSH session and workspace preset before retrying.')
+        }
         await writeSessionOrigin(workspace.path, sessionId, 'presentation')
-        const agent = await confirmPresentationAgent(sessionId)
+        const agent = confirmPresentationAgent(sessionId, resolved.agent)
         try {
           await ctx.sessionController.rename({ sessionId, title: text.replace(/\s+/g, ' ').slice(0, 80) })
         } catch {
@@ -430,9 +435,8 @@ export function apply(ctx) {
     })
   }
 
-  async function confirmPresentationAgent(sessionId) {
+  function confirmPresentationAgent(sessionId, agent) {
     try {
-      const { agent } = await ctx.sessionController.resolveAgent(sessionId)
       if (!agent || agent.id !== sessionId) throw new Error('Unavailable agent')
       freshSessions.delete(agent.session)
       const tools = agent.ctx.tools
@@ -481,7 +485,7 @@ export function apply(ctx) {
       origin = 'presentation'
     }
     if (origin === 'presentation') {
-      const agent = await confirmPresentationAgent(sessionId)
+      const agent = confirmPresentationAgent(sessionId, resolved.agent)
       await dispatchPresentation(agent, buildFollowupPrompt(text, payload?.context), randomUUID(), mode, signal)
       return { accepted: true }
     }

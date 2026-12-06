@@ -135,6 +135,7 @@ Each workspace owns:
 - Writes use a temporary file plus rename and are serialized per workspace.
 - Only ENOENT starts an empty index. A malformed, unreadable, or unsupported index is reported without replacing it. `state` marks the affected workspace with `indexError`; other workspace lists stay usable.
 - A session's request is no longer pending once *any* retained result in that workspace refers to it, even when the result falls outside the current page.
+- A copied index can display history under its current workspace. A receipt is *not* portable authorization: `create` verifies its original workspace ID before replay and checks the resolved session's live workspace before preparing or dispatching. A copy/re-registration with another workspace ID cannot resume that intent.
 - [ADR-0009](./adr/0009-record-request-delivery-before-dispatch.md): create receipts are separate from the last 100 request cards. They retain a content/intent digest and delivery state, not a duplicate of the prompt. They are not automatically pruned. Keep receipts with the index when backing up or moving a workspace; deleting receipts loses the replay guarantee. One live Host writes a workspace at a time.
 - `.quire/` is user data and is gitignored.
 

@@ -7,7 +7,7 @@ const requestIdPattern = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/
 async function readReceipt(path) {
   const value = JSON.parse(await readFile(path, 'utf8'))
   const associated = typeof value?.sessionId === 'string' && value.sessionId.length > 0
-  if (typeof value?.digest !== 'string' || !/^[a-f0-9]{64}$/.test(value.digest)
+  if (typeof value?.workspaceId !== 'string' || !value.workspaceId || typeof value.digest !== 'string' || !/^[a-f0-9]{64}$/.test(value.digest)
     || !(value.delivery === 'allocating' || (associated && ['prepared', 'unknown', 'accepted'].includes(value.delivery)))) {
     throw new Error('Invalid request receipt')
   }
@@ -19,7 +19,7 @@ export async function visibleDelivery(workspace, record) {
   if (!requestIdPattern.test(record.id)) return 'unknown'
   try {
     const receipt = await readReceipt(join(workspace.path, '.quire', 'receipts', `${record.id}.json`))
-    return receipt.sessionId === record.sessionId ? receipt.delivery : 'unknown'
+    return receipt.workspaceId === workspace.id && receipt.sessionId === record.sessionId ? receipt.delivery : 'unknown'
   } catch {
     return 'unknown'
   }
@@ -36,7 +36,7 @@ export async function createOnce({ workspace, requestId, text, intent = 'present
   const digest = createHash('sha256').update(JSON.stringify([intent, text])).digest('hex')
   async function save(receipt) {
     const tmp = `${path}.${randomUUID()}.tmp`
-    await writeFile(tmp, JSON.stringify(receipt), { mode: 0o600 })
+    await writeFile(tmp, JSON.stringify({ workspaceId: workspace.id, ...receipt }), { mode: 0o600 })
     await rename(tmp, path)
   }
   let sessionId
@@ -51,6 +51,7 @@ export async function createOnce({ workspace, requestId, text, intent = 'present
         if (error.code !== 'ENOENT') throw new Error(`Cannot verify prior delivery; no new dispatch: ${error.message}`)
       }
       if (receipt !== undefined) {
+        if (receipt.workspaceId !== workspace.id) throw new Error('This request receipt belongs to another workspace. Inspect the original session.')
         if (receipt?.digest !== digest) throw new Error('requestId already in use with different content')
         sessionId = receipt.sessionId
         if (receipt.delivery === 'accepted') return false
