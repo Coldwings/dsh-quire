@@ -14,7 +14,7 @@ const records = [['w1', 'a'], ['w1', 'b'], ['w2', 'a']].map(([workspaceId, id]) 
 function stateFor({ workspaceId, offset, limit }) {
   const workspaces = ['w1', 'w2'].map(id => ({ id, title: id, resultCount: records.filter(r => r.workspaceId === id).length }))
   const results = records.filter(r => r.workspaceId === workspaceId).slice(offset, offset + limit)
-  const sessions = records.filter(r => r.workspaceId === workspaceId).map(({ sessionId, workspaceId }) => ({ sessionId, workspaceId }))
+  const sessions = records.filter(r => r.workspaceId === workspaceId).map(({ sessionId, workspaceId }) => ({ sessionId, workspaceId, origin: 'native' }))
   return { workspaces, results, sessions, requests: [] }
 }
 
