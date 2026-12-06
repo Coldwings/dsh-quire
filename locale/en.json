@@ -44,6 +44,7 @@
   "resume": "Continue in Quire",
   "workPlaceholder": "Start new work, or continue an existing session below…",
   "startWork": "Start new work",
+  "workPermissions": "Starts a DSH session in this workspace with its normal tools and approvals.",
   "ready": "Result available",
   "newActivity": "New session activity",
   "needsInput": "Your response is needed",

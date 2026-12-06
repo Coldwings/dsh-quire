@@ -10,7 +10,13 @@ function setup() {
   const entries = new Map(), nav = [], pending = new Map()
   const components = []
   const h = (type, props, ...children) => ({ type, props, children })
-  const react = { Fragment: Symbol(), createElement: h, useSyncExternalStore: (_, snapshot) => snapshot() }
+  // WorkContent uses one hook of each kind to track the event observation.
+  let observed = '', deps = [], clean
+  const react = { Fragment: Symbol(), createElement: h, useSyncExternalStore: (_, snapshot) => snapshot(),
+    useState: () => [observed, value => { observed = value }], useEffect: (fn, next) => {
+      if (next.length !== deps.length || next.some((d, i) => d !== deps[i])) { clean?.(); deps = next; clean = fn() }
+    },
+  }
   const loader = { load({ factory }) { factory(() => react).apply({
     effect() {}, locale: { bind: () => k => k }, layout: { selectPanel: id => nav.push(id) },
     slots: { inject: (_, callback) => callback(), register: (definition, component) => entries.set(definition.name, { definition, component }) },
@@ -38,14 +44,21 @@ test('conversation is a strict SessionProvider child and uses the embedded nativ
 })
 
 test('an ordinary reply or approval while reading only offers user-controlled navigation', () => {
-  const { render, components, pending } = setup(); let opened = 0
-  const props = { page: 'old', onConversation: () => opened++ }
+  const { render, components, pending } = setup(); let opened = 0, notify, change
+  const events = { subscribe(fn) { notify = fn; return () => { notify = null } }, getSnapshot: () => ({ change }) }
+  const props = { page: 'old', events, onConversation: () => opened++ }
   assert.equal(render(props), null)
-  for (const reason of ['activity', 'approval']) {
+  const entries = [{ event: { type: 'assistant/message' } }]
+  for (change of [{ kind: 'prepend', entries }, { kind: 'replace', entries }, { kind: 'settle-assistant' }, { kind: 'append', entries: [{ event: { type: 'user/message' } }] }]) {
+    notify(); assert.equal(render(props), null)
+  }
+  for (const reason of ['settled', 'append', 'approval']) {
     if (reason === 'approval') pending.set('B', { key: '42' })
-    const tree = render({ ...props, activity: reason === 'activity' })
+    else { change = reason === 'settled' ? { kind: 'settle-assistant', entry: entries[0] } : { kind: 'append', entries }; notify() }
+    const tree = render(props)
     assert.equal(tree.children[0].type, 'button'); assert.equal(opened, 0); assert.equal(components.length, 0)
     tree.children[0].props.onClick(); assert.equal(opened, 1); opened = 0
+    render({ ...props, page: 'another page' }); render(props)
   }
 })
 

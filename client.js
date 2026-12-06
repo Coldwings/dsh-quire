@@ -54,6 +54,7 @@ window.__ModuleLoader__.load({
         dismiss: '移除',
         work: '工作会话', conversation: '对话', resume: '在页集中继续',
         workPlaceholder: '开始一项工作，或从下方继续已有会话……', startWork: '开始新工作',
+        workPermissions: '在所选工作区新建 DSH 会话，沿用其工具和审批设置。',
         ready: '成果可查看', newActivity: '会话有新动态', needsInput: '需要你回应',
         openConversation: '查看对话', viewPage: '查看页面', workingIn: '工作区',
         nativeUnavailable: '暂时无法载入会话。请重试，或在 DSH 中打开。',
@@ -101,6 +102,7 @@ window.__ModuleLoader__.load({
         dismiss: 'Dismiss',
         work: 'Work sessions', conversation: 'Conversation', resume: 'Continue in Quire',
         workPlaceholder: 'Start new work, or continue an existing session below…', startWork: 'Start new work',
+        workPermissions: 'Starts a DSH session in this workspace with its normal tools and approvals.',
         ready: 'Result available', newActivity: 'New session activity', needsInput: 'Your response is needed',
         openConversation: 'View conversation', viewPage: 'View page', workingIn: 'Workspace',
         nativeUnavailable: 'The conversation is unavailable. Retry or open it in DSH.',
@@ -286,13 +288,26 @@ window.__ModuleLoader__.load({
       }
 
       function WorkContent({ sessionId, useSession, useSessions, useConversation, useSessionRetainInfo,
-        inputActions, renderFactorySlot, page, activity, transfer, onTransferred, onConversation, onNative }) {
+        inputActions, renderFactorySlot, page, events, transfer, onTransferred, onConversation, onNative }) {
         const session = useSession(s => s)
         const active = useConversation(s => s.activeTargets.size > 0)
         const summary = useSessions(s => s.byId[sessionId])
         const retention = useSessionRetainInfo(sessionId)
         const pending = React.useSyncExternalStore(ctx.uiSession.pendingInteractions.subscribe,
           () => ctx.uiSession.pendingInteractions.getSnapshot().get(sessionId)?.key || '')
+        const [activityFor, setActivityFor] = useState('')
+        useEffect(() => {
+          setActivityFor('')
+          if (!page || !events) return
+          return events.subscribe(() => {
+            const { change } = events.getSnapshot()
+            // A replay or history prepend is not news. Stream settlement without
+            // an entry abandons the preview and likewise has no reply to show.
+            if ((change.kind === 'settle-assistant' && change.entry) || (change.kind === 'append' &&
+                change.entries.some(({ event }) => event.type === 'assistant/message' || event.type === 'turn/end'))) setActivityFor(page)
+          })
+        }, [page, events])
+        const activity = Boolean(page && activityFor === page)
         if (page) {
           if (!pending && !activity && !transfer) return null
           return h('div', { className: 'quire-notices', 'aria-live': 'polite' },
@@ -323,7 +338,6 @@ window.__ModuleLoader__.load({
       function SessionArea({ sessionId, SessionProvider, renderSlot, ...owner }) {
         const [reference, setReference] = useState(null)
         const [failure, setFailure] = useState('')
-        const [activityFor, setActivityFor] = useState('')
         useEffect(() => {
           let ref, active = true
           try {
@@ -333,21 +347,9 @@ window.__ModuleLoader__.load({
           } catch { setFailure(t('nativeUnavailable')) }
           return () => { active = false; ref?.release() }
         }, [sessionId])
-        useEffect(() => {
-          setActivityFor('')
-          if (!owner.page || !reference || reference.sessionId !== sessionId) return
-          const events = reference.binding.eventSource
-          return events.subscribe(() => {
-            const { change } = events.getSnapshot()
-            // Loading the initial history or older messages is not a new reply.
-            if (change.kind === 'append' && change.entries.some(({ event }) => event.type === 'assistant/message' || event.type === 'turn/end')) {
-              setActivityFor(owner.page)
-            }
-          })
-        }, [sessionId, reference, owner.page])
         if (failure) return h('div', { role: 'alert' }, failure)
         if (!reference || reference.sessionId !== sessionId) return owner.page ? null : h('div', { role: 'status' }, t('loading'))
-        return h(SessionProvider, { session: reference }, renderSlot('quire.work', { ...owner, activity: !!owner.page && activityFor === owner.page }))
+        return h(SessionProvider, { session: reference }, renderSlot('quire.work', { ...owner, events: reference.binding.eventSource }))
       }
 
       function Panel({ SessionProvider, renderSlot } = {}) {
@@ -496,7 +498,10 @@ window.__ModuleLoader__.load({
           setStatus('')
           try {
             const value = await rpc('result', { workspaceId: record.workspaceId, resultId: record.id })
-            if (opening.current === generation) setDocumentText(typeof value?.document === 'string' ? value.document : '')
+              if (opening.current === generation) {
+                if (value?.readOnly) setSelected(current => ({ ...current, readOnly: true }))
+                setDocumentText(typeof value?.document === 'string' ? value.document : '')
+              }
           } catch (failure) {
             if (opening.current === generation) setLoadError(failure instanceof Error ? failure.message : String(failure))
           }
@@ -549,9 +554,14 @@ window.__ModuleLoader__.load({
         const workspace = workspaces.find(w => w.id === workspaceId)
         const resultsElsewhere = workspaces.find(w => w.id !== workspaceId && w.resultCount)?.title
         const sessions = (state?.sessions || []).filter(s => s.workspaceId === workspaceId)
-        const work = sessions.find(s => s.sessionId === workId)
+        const work = selected?.readOnly ? undefined : sessions.find(s => s.sessionId === workId)
         const consentKey = JSON.stringify([workspaceId, workId])
-        const origin = work?.origin || 'unknown'
+        // Only the selected row in a scoped state response has an authoritative
+        // origin. A list-only row (or an older host missing the field) is not
+        // an explicitly classified unknown session and cannot grant any action.
+        const origin = work?.origin || 'unloaded'
+        const classified = ['native', 'presentation', 'unknown', 'blocked'].includes(origin)
+        const canReference = classified && origin !== 'blocked' && !selected?.readOnly
         const consentRequired = origin === 'unknown' && nativeConsent !== consentKey
         const sessionCanEmbed = Boolean(work && (origin === 'native' || origin === 'unknown' && !consentRequired))
         const receipts = (state?.requests || []).filter(r => r.workspaceId === workspaceId)
@@ -596,7 +606,7 @@ window.__ModuleLoader__.load({
 
         const sendFollowup = async () => {
           const text = draft.trim()
-          if (!work || origin === 'blocked' || !selected || activeResult.current !== key || !documentText || !text || sends.current.has(key)) return
+          if (!canReference || !selected || activeResult.current !== key || !documentText || !text || sends.current.has(key)) return
           sends.current.add(key)
           const revision = composer.revision
           updateComposer(key, old => ({ ...old, sending: true, error: '', sent: false }))
@@ -704,6 +714,7 @@ window.__ModuleLoader__.load({
                 h('textarea', {
                   className: 'quire-textarea',
                   value: request,
+                  'aria-describedby': 'quire-start-permissions',
                   rows: mobile ? 2 : 3,
                   placeholder: t('workPlaceholder'),
                   disabled: busy || !workspace || !!workspace.indexError,
@@ -716,6 +727,7 @@ window.__ModuleLoader__.load({
                     }
                   },
                 }),
+                h('small', { id: 'quire-start-permissions', className: 'quire-card-meta' }, t('workPermissions')),
                 h('div', { className: 'quire-row', style: { justifyContent: 'flex-end' } },
                   intents.current.has(workspaceId) && !busy ? h('button', {
                     type: 'button', className: 'quire-btn', onClick: () => {
@@ -784,18 +796,19 @@ window.__ModuleLoader__.load({
                       h('div', { className: 'quire-card-meta' },
                         [workspace?.title, work?.title || shortId(workId)].filter(Boolean).join(' · ')),
                     ),
-                    h('button', { type: 'button', className: 'quire-btn', onClick: openSession }, t(origin === 'native' ? 'openSession' : 'nativePermissions')),
+                    h('button', { type: 'button', className: 'quire-btn', disabled: !classified, onClick: openSession }, t(origin === 'native' ? 'openSession' : 'nativePermissions')),
                   ),
                   h('div', { className: 'quire-notices' },
                     selected && work ? h('button', { type: 'button', className: 'quire-btn', onClick: () => showConversation(workId) }, t('openConversation')) : null,
                     latestPage && latestPage.id !== selected?.id ? h('button', { type: 'button', className: 'quire-btn',
                       onClick: () => void openResult(latestPage) }, `${t('ready')} · ${latestPage.title}`) : null,
                     mobile && (refreshError || error || status) ? h('span', { role: 'status' }, error || refreshError || status) : null),
-                  work && (selected && origin !== 'blocked' || sessionCanEmbed) && SessionProvider && renderSlot ? h(SessionArea, { key: workId, SessionProvider, renderSlot, sessionId: workId,
+                  work && (selected && canReference || sessionCanEmbed) && SessionProvider && renderSlot ? h(SessionArea, { key: workId, SessionProvider, renderSlot, sessionId: workId,
                     page: key, transfer: origin === 'unknown' ? composer.transfer : '', onTransferred: success => {
                       if (!success) { updateComposer(key, old => ({ ...old, error: t('nativeUnavailable') })); return }
                       setNativeConsent(consentKey); editComposer({ transfer: '', error: '' }); showConversation(workId)
                     }, onNative: openSession, onConversation: () => showConversation(workId) })
+                    : work && !classified ? h('p', { role: 'status' }, t('loading'))
                     : work && !selected && !sessionCanEmbed ? h('div', { className: 'quire-empty' },
                       h('p', null, t(consentRequired ? 'unknownOrigin' : 'restrictedOrigin')),
                       consentRequired ? h('button', { type: 'button', className: 'quire-btn', onClick: () => setNativeConsent(consentKey) }, t('consent')) : null)
@@ -813,7 +826,7 @@ window.__ModuleLoader__.load({
                       })
                       : h('div', { className: 'quire-frame-state', role: loadError ? 'alert' : 'status' }, loadError || t('loading')),
                   ) : null,
-                  selected ? h('div', { className: 'quire-followup' },
+                  selected && !selected.readOnly ? h('div', { className: 'quire-followup' },
                     composer.suggestion ? h('button', { type: 'button', className: 'quire-btn',
                       onClick: () => { const s = composer.suggestion; editComposer({ draft: [draft, s.question].filter(Boolean).join('\n'),
                         ...(s.context ? { context: s.context } : {}), suggestion: null }); draftRef.current?.focus() },
@@ -848,7 +861,7 @@ window.__ModuleLoader__.load({
                       h('button', {
                         type: 'button',
                         className: 'quire-btn primary',
-                        disabled: !work || origin === 'blocked' || !documentText || composer.sending || !draft.trim(),
+                        disabled: !canReference || !documentText || composer.sending || !draft.trim(),
                         onClick: () => void sendFollowup(),
                       }, t('send')),
                     ),

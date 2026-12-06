@@ -44,6 +44,7 @@
   "resume": "在页集中继续",
   "workPlaceholder": "开始一项工作，或从下方继续已有会话……",
   "startWork": "开始新工作",
+  "workPermissions": "在所选工作区新建 DSH 会话，沿用其工具和审批设置。",
   "ready": "成果可查看",
   "newActivity": "会话有新动态",
   "needsInput": "需要你回应",
