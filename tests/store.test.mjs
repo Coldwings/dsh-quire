@@ -15,18 +15,29 @@ async function fixture(t) {
   const sessions = [], prompts = [], tools = []
   const { signal } = new AbortController()
   let handler
+  const live = new Map()
   const controller = {
     list: async () => ({ items: [] }),
-    create: async () => { const sessionId = randomUUID(); sessions.push(sessionId); return { sessionId } },
-    resolveAgent: async id => ({ agent: { id, session: { id }, ctx: { tools: { restrict() {}, guard() {}, getAll: () => tools } } } }),
+    create: async ({ workspaceId }) => {
+      const sessionId = randomUUID()
+      sessions.push(sessionId)
+      live.set(sessionId, { id: sessionId, session: { id: sessionId, header: { cwd: spaces.find(w => w.id === workspaceId).path } },
+        ctx: { tools: { restrict: () => () => {}, guard: () => () => {}, getAll: () => tools } },
+        followup: message => controller.onDispatch({ sessionId, requestId: message.source.rpcId }),
+      })
+      return { sessionId }
+    },
+    resolveAgent: async id => ({ agent: live.get(id) }),
     rename: async () => {},
-    prompt: async (prompt) => { prompts.push(prompt) },
+    onDispatch: async prompt => { prompts.push(prompt) },
+    prompt: () => { throw new Error('Must dispatch on the verified agent, not on a fresh by-ID lookup') },
   }
   function mount() {
     tools.length = 0
     apply({
       workspaceRegistry: { list: () => spaces, get: id => spaces.find(w => w.id === id), resolveByPath: path => spaces.find(w => w.path === path) },
       sessionController: controller,
+      agents: live, on() {},
       tools: { register: tool => tools.push(tool) },
       connection: { requestRejection: () => undefined, admit: () => ({ peer: { principal: { kind: 'owner' }, signal }, signal }) },
       webServer: { register: route => { handler = route.handler } },
@@ -77,7 +88,7 @@ test('after a successful prompt and a failed receipt write, a restart and retry 
   const { spaces, index, rpc, controller, sessions, prompts, mount } = await fixture(t)
   const text = 'Private presentation data'
   const requestId = randomUUID(), dir = join(spaces[0].path, '.quire', 'receipts')
-  controller.prompt = async prompt => {
+  controller.onDispatch = async prompt => {
     prompts.push(prompt)
     assert.equal(prompt.requestId, requestId)
     const entry = JSON.parse(await readFile(index('A'), 'utf8')).requests[0]
@@ -144,7 +155,7 @@ test('an in-flight duplicate or ambiguous acknowledgement cannot spawn another t
   const { rpc, controller, sessions, prompts } = await fixture(t)
   let notify, rejectDispatch
   const started = new Promise(resolve => { notify = resolve })
-  controller.prompt = prompt => {
+  controller.onDispatch = prompt => {
     prompts.push(prompt)
     return new Promise((_, reject) => { rejectDispatch = reject; notify() })
   }

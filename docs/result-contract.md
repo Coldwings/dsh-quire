@@ -138,6 +138,12 @@ Each workspace owns:
 - [ADR-0009](./adr/0009-record-request-delivery-before-dispatch.md): create receipts are separate from the last 100 request cards. They retain a content/intent digest and delivery state, not a duplicate of the prompt. They are not automatically pruned. Keep receipts with the index when backing up or moving a workspace; deleting receipts loses the replay guarantee. One live Host writes a workspace at a time.
 - `.quire/` is user data and is gitignored.
 
+Session-origin records under `.quire/session-origins/` survive index trimming.
+Each file is keyed by the SHA-256 of the session ID and records its exact ID and
+origin (`presentation` or `native`); conflicting or malformed markers are not
+silently replaced. Quire requires a known origin before panel follow-up and
+reconfirms the live agent for presentation-only messages (ADR-0008).
+
 ## Host RPC
 
 The browser half uses an authenticated same-origin RPC at `/quire`. The
@@ -156,8 +162,8 @@ client-request envelope carries an `rpcId`; the server-response envelope carries
 
 `state` paginates each workspace's newest results and its pending requests independently (zero-based `offset`, positive `limit` up to 300; defaults 0 and 300). Supplying a workspace ID restricts returned rows to that workspace. Workspace summaries carry `resultCount`, `pendingCount` and `latestResultAt` over the full retained index regardless of page. An unreadable workspace instead carries `indexError` rather than a misleading zero count.
 `followup` supports `mode: "steer"` for a running session; the panel uses the
-default queue mode. The RPC is authenticated by DSH's connection rejection
-policy; `.quire` is never served as a static directory.
+default queue mode. The RPC requires successful owner admission by DSH; missing
+verification stops dispatch. `.quire` is never served as a static directory.
 
 ## Compatibility
 

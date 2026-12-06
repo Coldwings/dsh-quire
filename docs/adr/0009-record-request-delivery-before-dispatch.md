@@ -1,6 +1,6 @@
 # ADR-0009: Record request identity before dispatch and page within the workspace
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-07
 - Supersedes: none
 - Binds: `docs/result-contract.md` (Storage and Host RPC), Host create/state, panel request retries and result list

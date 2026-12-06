@@ -39,7 +39,7 @@ Current agent UIs are mostly conversational CLIs or TUIs: the user types, the mo
 - **Interactive results.** Pages can call `host.select(label, data)`, `host.ask(question, data)`, and `host.action(id, payload)`.
 - **Contextual follow-up.** A selection or action becomes structured context for the next prompt to the same session.
 - **Result index.** Each workspace keeps its results under `.quire/`; the panel aggregates them across registered workspaces.
-- **Constrained executors.** A task session created from the panel is restricted to the `present_result` tool; it cannot edit the workspace or run commands.
+- **Constrained executors.** Before sending a new task, Quire verifies that its live agent can call only `present_result`. If the preset cannot enforce that restriction, the panel reports an error and does not send the request.
 - **Mobile list/detail.** Below 760px the panel switches between a full-height result list and a full-height result detail, with a back control; inputs use a 16px font to avoid iOS zoom, the panel tracks `visualViewport` so the follow-up stays above the keyboard, and the follow-up sends on the keyboard's Enter key when not composing.
 
 ## Screenshots
@@ -96,6 +96,7 @@ For development, the Host and Client halves are plain JavaScript:
 ```sh
 node --check index.js
 node --check client.js
+npm test
 node scripts/check-docs.mjs
 npm pack --dry-run
 ```
@@ -150,12 +151,12 @@ Quire uses DSH's existing session controller, workspace registry, tool registry,
 - Result pages are untrusted model output. They run in an opaque-origin iframe with a restrictive CSP.
 - The bridge only reports selection, questions, and action requests. It cannot execute tools or mutate the session.
 - A follow-up is a normal user prompt; the user confirms it before it is sent.
-- The Host channel is authenticated by DSH's connection rejection policy.
+- The Host serves Quire RPC only after DSH admits a live owner peer. An unavailable verifier blocks the request.
 
 The full trust model, including the page sandbox and the panel-task restriction,
 is in [docs/security-model.md](./docs/security-model.md). The rationale is in
 [ADR-0002](./docs/adr/0002-host-mediated-result-interactions.md) and
-[ADR-0005](./docs/adr/0005-restrict-panel-task-executors.md).
+[ADR-0008](./docs/adr/0008-verify-host-permissions-before-dispatch.md).
 
 ## Roadmap
 

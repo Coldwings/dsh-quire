@@ -1,7 +1,7 @@
 # ADR-0005: Restrict panel-created executors to `present_result`
 
-- Status: accepted
-- Date: 2026-12-02
+- Status: superseded by ADR-0008
+- Date: 2026-12-07
 - Supersedes: none
 - Binds: `index.js` (`createRequest`, `ctx.sessionController.resolveAgent`, `tools.restrict`), `AGENTS.md`, `docs/security-model.md`
 

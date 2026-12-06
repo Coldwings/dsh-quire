@@ -112,7 +112,8 @@ historical reference is necessary.
 | [0002](./0002-host-mediated-result-interactions.md) | Keep result pages untrusted and host-mediated | accepted |
 | [0003](./0003-workspace-local-result-store.md) | Store results in each workspace under `.quire` | accepted |
 | [0004](./0004-authenticated-loopback-rpc.md) | Use an authenticated loopback RPC for the panel | accepted |
-| [0005](./0005-restrict-panel-task-executors.md) | Restrict panel-created executors to `present_result` | accepted |
+| [0005](./0005-restrict-panel-task-executors.md) | Restrict panel-created executors to `present_result` | superseded by ADR-0008 |
 | [0006](./0006-no-task-scheduler-in-v1.md) | Do not add a task scheduler in v1 | accepted |
 | [0007](./0007-mobile-single-pane-navigation.md) | Use single-pane list/detail on narrow screens | accepted |
-| [0009](./0009-record-request-delivery-before-dispatch.md) | Record request identity before dispatch and page within the workspace | proposed |
+| [0008](./0008-verify-host-permissions-before-dispatch.md) | Verify host permissions before dispatch | accepted |
+| [0009](./0009-record-request-delivery-before-dispatch.md) | Record request identity before dispatch and page within the workspace | accepted |

@@ -42,6 +42,7 @@ Run the repository checks:
 ```sh
 node --check index.js
 node --check client.js
+npm test
 node scripts/check-docs.mjs
 npm pack --dry-run
 ```
