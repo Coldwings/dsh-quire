@@ -37,11 +37,11 @@ short version:
   action requests. They do not have network, parent, storage, or tool access.
 - **The bridge is not authority.** A page cannot execute a tool or send a
   follow-up by itself; the user confirms the prompt.
-- **The `/quire` RPC is authenticated** through DSH's connection rejection
-  policy. `.quire` is not served as a static directory.
+- **The `/quire` RPC requires a live owner peer** admitted by the host. If the
+  verifier is unavailable, the request fails. `.quire` is not a static directory.
 - **Panel-created task sessions are restricted to `present_result`.** They should
   not edit the workspace or run shell commands. If the restriction cannot be
-  applied, the presentation-only prompt is a weaker fallback.
+  confirmed and enforced, Quire does not send the new task.
 - **`.quire` is workspace data.** Results can contain sensitive content and are
   protected by the workspace's filesystem permissions, not by Quire encryption
   or redaction.

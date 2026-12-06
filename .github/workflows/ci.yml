@@ -22,6 +22,8 @@ jobs:
           node --check client.js
       - name: Check documentation and ADR integrity
         run: node scripts/check-docs.mjs
+      - name: Run regression tests
+        run: npm test
       - name: Check whitespace
         run: git diff --check
       - name: Check package contents

@@ -56,7 +56,7 @@ The accepted decisions that define the current prototype are:
 - [ADR-0002](./adr/0002-host-mediated-result-interactions.md) — pages are untrusted and host-mediated.
 - [ADR-0003](./adr/0003-workspace-local-result-store.md) — results live under `.quire`.
 - [ADR-0004](./adr/0004-authenticated-loopback-rpc.md) — the panel uses an authenticated loopback RPC.
-- [ADR-0005](./adr/0005-restrict-panel-task-executors.md) — panel tasks are restricted to `present_result`.
+- [ADR-0008](./adr/0008-verify-host-permissions-before-dispatch.md) — confirm owner admission and presentation-only tools before dispatch.
 - [ADR-0006](./adr/0006-no-task-scheduler-in-v1.md) — no scheduler in v1.
 - [ADR-0007](./adr/0007-mobile-single-pane-navigation.md) — mobile uses single-pane navigation.
 
@@ -67,9 +67,10 @@ There is no build step. The repository-level checks are:
 ```sh
 node --check index.js
 node --check client.js
+npm test
 node scripts/check-docs.mjs
 npm pack --dry-run
 ```
 
-No unit or browser test suite exists yet. A change to the interactive loop must
+Regression tests use mocks without contacting a deployment. A change to the interactive loop must
 still be exercised in the DSH Web UI and, for mobile work, at a narrow viewport.

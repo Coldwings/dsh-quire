@@ -129,6 +129,12 @@ Each workspace owns:
 - The panel filters a request out once a result with its `sessionId` exists.
 - `.quire/` is user data and is gitignored.
 
+Session-origin records under `.quire/session-origins/` survive index trimming.
+Each file is keyed by the SHA-256 of the session ID and records its exact ID and
+origin (`presentation` or `native`); conflicting or malformed markers are not
+silently replaced. Quire requires a known origin before panel follow-up and
+reconfirms the live agent for presentation-only messages (ADR-0008).
+
 ## Host RPC
 
 The browser half uses an authenticated same-origin RPC at `/quire`. The
@@ -144,8 +150,8 @@ client-request envelope carries an `rpcId`; the server-response envelope carries
 
 `create` and `followup` accept at most 18,000 characters of request text.
 `followup` supports `mode: "steer"` for a running session; the panel uses the
-default queue mode. The RPC is authenticated by DSH's connection rejection
-policy; `.quire` is never served as a static directory.
+default queue mode. The RPC requires successful owner admission by DSH; missing
+verification stops dispatch. `.quire` is never served as a static directory.
 
 ## Compatibility
 
