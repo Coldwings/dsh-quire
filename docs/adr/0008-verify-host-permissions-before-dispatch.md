@@ -1,6 +1,6 @@
 # ADR-0008: Verify host permissions before dispatch
 
-- Status: accepted
+- Status: superseded by ADR-0010
 - Date: 2026-12-07
 - Supersedes: ADR-0005
 - Binds: Host RPC admission and panel task dispatch, README.md, AGENTS.md, docs/security-model.md, docs/result-contract.md

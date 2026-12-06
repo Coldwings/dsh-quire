@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Start or resume a workspace conversation in Quire, answer questions before a page exists, and refer to an older page without rewinding its owning session. New pages and pending input do not take the reader away from the current view.
+- Separate ordinary session work from the verified, presentation-only legacy `create` API. The Host requires a live owner peer; a result page can suggest context, not run tools or grant approvals.
+- Keep result drafts and delivery feedback bound to their page. Persist workspace request receipts separately from bounded history, report damaged indexes without overwriting them, and paginate results within their workspace.
+
 ## 0.1.1 — 2026-12-05
 
 - Documentation-only refresh: align the README, npm publication state, and marketplace checklist with the published `0.1.0` package; no runtime behavior changes.

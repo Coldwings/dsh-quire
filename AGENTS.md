@@ -6,8 +6,8 @@ before changing code or documentation.
 ## What Quire is
 
 Quire is a DeepSeek Harness plugin that turns a session's result into an
-interactive, model-generated HTML page. The session is the execution substrate;
-the result page is the product. A page can report selections, questions, and
+interactive, model-generated HTML page. Work continues in the selected Harness
+session even before it has published a page. A page can report selections, questions, and
 action requests through a small bridge, and the user can send those back as
 context for a follow-up turn.
 
@@ -17,14 +17,14 @@ scheduler. The rationale is ADR-0006.
 ## Repository layout
 
 ```text
-index.js                 Host half: present_result tool, .quire store, /quire RPC, executor restriction
+index.js                 Host half: present_result tool, .quire store, /quire RPC, session dispatch
 client.js                Browser half: sidebar entry, main panel, iframe, mobile layout
 cordis.patch.yml         DSH bundle composition patch
 locale/{en,zh}.json      Plugin metadata and UI strings
 icon.svg                 Sidebar/plugin icon
 docs/                    Current-law contracts, security model, ADR case law
   result-contract.md     present_result, page shell, bridge, storage, RPC reads
-  security-model.md      Sandbox, bridge, RPC auth, executor restriction
+  security-model.md      Sandbox, bridge, RPC admission, session permissions
   marketplace.md         Community-market submission checklist and catalog entry
   adr/                   Architecture Decision Records
 assets/                  Marketplace icon and sanitized screenshots
@@ -63,8 +63,8 @@ Search the ADRs — including rejected ones — before re-proposing a direction.
 4. **Verify.** Run the repository checks:
    ```sh
    node --check index.js
-    node --check client.js
-    npm test
+   node --check client.js
+   npm test
    node scripts/check-docs.mjs
    npm pack --dry-run
    ```
@@ -89,9 +89,8 @@ Search the ADRs — including rejected ones — before re-proposing a direction.
   data. Read it through the authenticated `result` method.
 - **Do not remove authentication.** `/quire` must call
   `ctx.connection.admit(req)` and require a live owner peer before doing work.
-- **Do not bypass executor restriction.** Panel-created sessions must resolve the
-  agent, restrict inherited tools, verify the effective registry, and guard calls
-  before dispatch. A prompt alone is not a fallback. See ADR-0008.
+- **Keep ordinary and legacy dispatch distinct.** `startWork` uses native session tools, permissions and approvals. Legacy `create` requires a verified presentation-only executor and an execution guard. Do not reinterpret a retry, a page reference, or unknown provenance as ordinary dispatch authority.
+- **Keep the destination explicit.** Resume the selected workspace/session, including before a page exists. A new result must not change focus, the page being read or the draft. A page reference belongs to its original workspace and session. See ADR-0010.
 - **No external resources in result pages.** No network, remote fonts, remote
   scripts, or remote images. Inline CSS/JS/SVG/canvas only.
 - **No secrets or user data in git.** Do not commit `.quire/`, result pages,

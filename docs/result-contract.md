@@ -9,7 +9,7 @@ model-generated result page. The rationale is recorded in
 
 ## `present_result`
 
-An agent publishes a result by calling the Host tool `present_result`.
+An agent can publish a page by calling `present_result`. A reply or clarifying question needs no page. Starting new work and continuing a selected workspace session are navigation choices, not presentation modes. Harness owns its conversation history, tools, approvals and ordinary composer.
 
 ### Arguments
 
@@ -63,7 +63,7 @@ The bridge is deliberately smaller than an RPC:
 
 ```js
 host.select(label, data)       // report a meaningful selection
-host.ask(question, data)       // prefill a follow-up; never send it
+host.ask(question, data)       // suggest a follow-up; never send it
 host.action(id, payload)       // request a host action; never execute it
 host.ready()                   // optional readiness signal
 ```
@@ -78,15 +78,15 @@ Every message is posted to the parent as `{ source: "quire", kind, ... }`. The
 parent accepts it only when `event.source` is the current result iframe. The
 bridge cannot call tools, mutate a session, read the parent, or persist data.
 
-`host.select`, `host.ask`, and `host.action` update the panel's context bar or
-draft. They do not send anything. The user confirms a follow-up; the resulting
-prompt carries `{ resultId, ...context }` to the same session.
+`host.select` and `host.action` prepare context. `host.ask` offers a suggestion; only an explicit user action appends it to the draft and focuses the composer. None of these messages sends a prompt. When the user sends a page reference, the Host verifies the workspace, session and result against the index and uses the stored title. Reading an older result neither forks the session nor rewinds its history.
 
 In the panel, the workspace/result pair owns the displayed document, draft,
 selection, and follow-up feedback. Changing pages cannot retarget a pending
 send. Late page reads are ignored, and late send acknowledgements cannot erase
 newer edits. A send is reported as successful only after Host acknowledgement;
 a failed send leaves the draft and error available through background refreshes.
+
+New results, replies and pending input can update indicators, but do not open a page, move focus, clear a draft or change its destination. See [ADR-0010](./adr/0010-continue-work-in-its-harness-session.md).
 
 ## Storage
 
@@ -96,6 +96,7 @@ Each workspace owns:
 .quire/
   index.json
   receipts/<requestId>.json
+  session-origins/<sessionId-hash>.json
   results/
     <sessionId>/
       <resultId>.html
@@ -141,8 +142,7 @@ Each workspace owns:
 Session-origin records under `.quire/session-origins/` survive index trimming.
 Each file is keyed by the SHA-256 of the session ID and records its exact ID and
 origin (`presentation` or `native`); conflicting or malformed markers are not
-silently replaced. Quire requires a known origin before panel follow-up and
-reconfirms the live agent for presentation-only messages (ADR-0008).
+silently replaced. `startWork` records `native`; `create` records `presentation`. Quire needs a known origin to dispatch a follow-up and reconfirms the exact live agent for presentation-only messages. An unknown origin permits a native-draft handoff, not automatic dispatch.
 
 ## Host RPC
 
@@ -152,15 +152,20 @@ client-request envelope carries an `rpcId`; the server-response envelope carries
 
 | Method | Payload | Result |
 |---|---|---|
-| `state` | `{ workspaceId?, offset?, limit? }` | `{ workspaces, results, requests, sessions }` |
+| `state` | `{ workspaceId?, sessionId?, offset?, limit? }` | `{ workspaces, results, requests, sessions, latestSessionResult, sessionListError? }` |
 | `create` | `{ workspaceId, text, requestId }` | `{ sessionId, delivery: "accepted", warning? }` |
-| `followup` | `{ sessionId, text, context, mode? }` | `{ accepted: true }` |
+| `startWork` | `{ workspaceId, text, requestId }` | `{ sessionId, delivery: "accepted", warning? }` |
+| `followup` | `{ workspaceId, sessionId, text, context?, mode? }` | `{ accepted: true }` or `{ delivery: "native-draft", sessionId, text }` |
 | `result` | `{ workspaceId, resultId }` | `{ document }` |
 
-`create` and `followup` accept at most 18,000 characters of request text.
+`create`, `startWork` and `followup` accept 1–18,000 characters of trimmed request text. `startWork` queues the user's text in an ordinary session; `create` keeps the legacy presentation-only gate. The two intents have distinct receipt digests and must never be translated into one another.
 `requestId` is a caller-generated lowercase UUID: keep it when retrying the same action, never reuse it for different text or intent. Old clients must refresh before sending creates. An acknowledged retry returns the original session; if delivery cannot be confirmed, inspect that session rather than sending again. Pending rows report `delivery` (`prepared`, `unknown`, `accepted`, or `legacy`); an unavailable session snapshot is not proof of running work. A pre-dispatch failure sends no prompt. If allocation itself is interrupted, inspect the workspace before deliberately starting a new action (an empty session may already exist). This is not an exactly-once transaction with DSH. The panel retains the key with its in-memory request, not across a tab reload. Retrying unchanged text after failure reuses its key; explicitly discarding the retry clears the composer and does not dispatch anything.
 
 `state` paginates each workspace's newest results and its pending requests independently (zero-based `offset`, positive `limit` up to 300; defaults 0 and 300). Supplying a workspace ID restricts returned rows to that workspace. Workspace summaries carry `resultCount`, `pendingCount` and `latestResultAt` over the full retained index regardless of page. An unreadable workspace instead carries `indexError` rather than a misleading zero count.
+`sessions` lists visible, non-archived ordinary session headers for registered workspaces (no subagents). For the selected workspace/session, `latestSessionResult` is the latest retained result even outside the returned page, or `null`. A missing session snapshot produces `sessionListError`, not evidence that work has ended.
+
+`followup` needs an eligible destination, not a prior result. If supplied, `context` needs `resultId`; `selection` and `action` are optional. The Host constructs the reference from the stored workspace/session/result and title. For native origin, it dispatches under the session's normal permissions; for presentation origin it rechecks the live executor. For unknown origin it returns `native-draft` **without sending**: the user can explicitly append the reference to the owning native composer, review it and send there. Conflicting origin evidence or a missing destination fails rather than falling back to another session.
+
 `followup` supports `mode: "steer"` for a running session; the panel uses the
 default queue mode. The RPC requires successful owner admission by DSH; missing
 verification stops dispatch. `.quire` is never served as a static directory.

@@ -3,7 +3,7 @@
 This is the current-law security model for Quire. The rationale is recorded in
 [ADR-0002](./adr/0002-host-mediated-result-interactions.md),
 [ADR-0004](./adr/0004-authenticated-loopback-rpc.md), and
-[ADR-0008](./adr/0008-verify-host-permissions-before-dispatch.md).
+[ADR-0010](./adr/0010-continue-work-in-its-harness-session.md).
 
 ## Trust boundaries
 
@@ -55,10 +55,15 @@ not interpreted as instructions by the Host; it is data in the prompt.
 - The route lives inside the Host plugin's effect scope; disabling the bundle
   removes it.
 
-## Panel-created task sessions
+## Session authority is not page authority
 
-A session created by the Quire composer is a presentation task, not a coding
-task:
+`startWork` sends the user's text to an ordinary session in the chosen workspace. Continuing work uses that session's history, tool access, sandbox and approval policy. Questions and approvals use native Harness controls; opening a page cannot grant access or approve a tool. The panel does not offer a work/presentation mode switch.
+
+For `followup`, the Host intersects workspace session headers with the native visible-session list, excluding subagents and archived sessions. A matching directory or caller-supplied ID is not sufficient. A cited result must belong to the same workspace and session. A missing session cannot receive the message; its stored pages may still be read.
+
+### Legacy presentation-only dispatch
+
+`create` retains the restrictions established by [ADR-0008](./adr/0008-verify-host-permissions-before-dispatch.md):
 
 - The Host restricts inherited tools on the new agent, checks that its effective
   registry exposes exactly Quire's `present_result` definition, and installs an
@@ -74,13 +79,10 @@ task:
   agent after a restart; scopes do not persist with a session ID. These are
   guarantees for work submitted **through Quire**, not native DSH actions.
 - Session origin is trusted workspace metadata, independent of the bounded list
-  of requests. Each new panel request writes a presentation marker before
-  dispatch. When a newly observed, empty, non-fork DSH session first publishes,
+  of requests. `create` writes a presentation marker and `startWork` writes a native marker before dispatch. When a newly observed, empty, non-fork DSH session first publishes,
   an unmarked session is recorded as native. Such sessions use ordinary DSH
   approval and tools; they are not restricted by Quire. A retained legacy
-  panel request is positive evidence of presentation origin. If provenance
-  is unknown (e.g. an old session with no marker and a trimmed index), the
-  panel does not guess or inspect transcripts: open the original DSH session.
+  presentation request is positive evidence of presentation origin. If provenance is unknown (e.g. an old session with no marker and a trimmed index), `followup` may return text for a native draft, **not** a delivery receipt. Only the user can transfer it to the owning conversation and send it using native controls. Conflicting evidence blocks the Quire send.
 
 The session still inherits the profile's model and approval policy. If the
 profile asks for approval, a restricted task may still stall; the session remains
