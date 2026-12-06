@@ -61,6 +61,8 @@ not interpreted as instructions by the Host; it is data in the prompt.
 
 For `followup`, the Host intersects workspace session headers with the native visible-session list, excluding subagents and archived sessions. A matching directory or caller-supplied ID is not sufficient. A cited result must belong to the same workspace and session. A missing session cannot receive the message; its stored pages may still be read.
 
+Scope the native composer to the selected session. A presentation or blocked origin must not get an unrestricted editor merely because the user opened its page. For an unknown origin, require an explicit choice to continue natively. Browser indicators are not proof of authority: the Host rechecks on dispatch.
+
 ### Legacy presentation-only dispatch
 
 `create` retains the restrictions established by [ADR-0008](./adr/0008-verify-host-permissions-before-dispatch.md):
