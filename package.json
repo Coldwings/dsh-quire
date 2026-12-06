@@ -43,6 +43,7 @@
   },
   "files": [
     "index.js",
+    "request-store.js",
     "client.js",
     "cordis.patch.yml",
     "locale/*.json",

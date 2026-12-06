@@ -115,3 +115,4 @@ historical reference is necessary.
 | [0005](./0005-restrict-panel-task-executors.md) | Restrict panel-created executors to `present_result` | accepted |
 | [0006](./0006-no-task-scheduler-in-v1.md) | Do not add a task scheduler in v1 | accepted |
 | [0007](./0007-mobile-single-pane-navigation.md) | Use single-pane list/detail on narrow screens | accepted |
+| [0009](./0009-record-request-delivery-before-dispatch.md) | Record request identity before dispatch and page within the workspace | proposed |

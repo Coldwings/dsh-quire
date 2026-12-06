@@ -27,6 +27,10 @@ window.__ModuleLoader__.load({
         allWorkspaces: '全部工作区',
         noWorkspaces: '还没有工作区。请先在 DSH 中添加一个工作区。',
         results: '结果',
+        showMore: '显示更多',
+        discardAttempt: '放弃此次重试，另起请求',
+        unconfirmed: '状态未确认，请查看原会话',
+        notDispatched: '尚未派发',
         noResults: '还没有结果',
         noResultsHint: '发起一个请求。执行者会用 present_result 工具发布一张可交互页面。',
         resultsElsewhere: '其他工作区有结果：{workspace}，可在上方切换。',
@@ -61,6 +65,10 @@ window.__ModuleLoader__.load({
         allWorkspaces: 'All workspaces',
         noWorkspaces: 'No workspaces yet. Add a workspace in DSH first.',
         results: 'Results',
+        showMore: 'Show more',
+        discardAttempt: 'Discard retry and start a new request',
+        unconfirmed: 'Status unconfirmed; inspect the session',
+        notDispatched: 'Not dispatched',
         noResults: 'No results yet',
         noResultsHint: 'Start a request. The agent will publish an interactive page with the present_result tool.',
         resultsElsewhere: 'Results are available in {workspace}; switch workspaces above.',
@@ -240,6 +248,8 @@ window.__ModuleLoader__.load({
         const [error, setError] = useState('')
         const [status, setStatus] = useState('')
         const [workspaceId, setWorkspaceId] = useState(readStoredWorkspace)
+        const [listLimit, setListLimit] = useState(50)
+        const requestIntents = useRef(new Map())
         const [request, setRequest] = useState('')
         const [busy, setBusy] = useState(false)
         const [selected, setSelected] = useState(null)
@@ -299,17 +309,15 @@ window.__ModuleLoader__.load({
           let timer = 0
           const tick = async () => {
             try {
-              const next = await rpc('state')
+              const next = await rpc('state', { workspaceId, limit: listLimit })
               if (!alive) return
               setState(next)
               setError('')
               setWorkspaceId(current => {
                 const workspaces = Array.isArray(next?.workspaces) ? next.workspaces : []
                 if (workspaces.some(item => item.id === current)) return current
-                const newest = Array.isArray(next?.results)
-                  ? next.results.find(item => workspaces.some(workspace => workspace.id === item.workspaceId))
-                  : undefined
-                return newest?.workspaceId || workspaces[0]?.id || ''
+                const newest = [...workspaces].sort((a, b) => (b.latestResultAt || 0) - (a.latestResultAt || 0))[0]
+                return newest?.id || ''
               })
             } catch (failure) {
               if (alive) setError(failure instanceof Error ? failure.message : String(failure))
@@ -321,7 +329,7 @@ window.__ModuleLoader__.load({
             alive = false
             clearTimeout(timer)
           }
-        }, [])
+        }, [workspaceId, listLimit])
 
         useEffect(() => {
           try {
@@ -381,15 +389,8 @@ window.__ModuleLoader__.load({
 
         const workspaces = state?.workspaces || []
         const results = (state?.results || []).filter(item => item.workspaceId === workspaceId)
-        const resultCounts = useMemo(() => {
-          const counts = new Map()
-          for (const item of state?.results || []) {
-            counts.set(item.workspaceId, (counts.get(item.workspaceId) || 0) + 1)
-          }
-          return counts
-        }, [state])
-        const resultsElsewhere = (state?.results || [])
-          .find(item => item.workspaceId !== workspaceId)?.workspaceTitle
+        const currentWorkspace = workspaces.find(item => item.id === workspaceId)
+        const resultsElsewhere = workspaces.find(item => item.id !== workspaceId && item.resultCount)?.title
         const sessionStates = state?.sessions || []
         const pendingForWorkspace = (state?.requests || [])
           .filter(item => item.workspaceId === workspaceId
@@ -398,7 +399,7 @@ window.__ModuleLoader__.load({
             const session = sessionStates.find(entry => entry.sessionId === item.sessionId)
             return {
               ...item,
-              running: session ? session.running : true,
+              running: !!session?.running,
               finished: session ? (!session.running && !session.blank) : false,
             }
           })
@@ -409,9 +410,22 @@ window.__ModuleLoader__.load({
           setBusy(true)
           setError('')
           try {
-            const value = await rpc('create', { workspaceId, text })
+            // Retry the same user intent after a timeout, not a second task.
+            // Keep the text only in memory, scoped to this composer.
+            let intent = requestIntents.current.get(workspaceId)
+            if (!intent || intent.text !== text) {
+              const bytes = crypto.getRandomValues(new Uint8Array(16))
+              bytes[6] = (bytes[6] & 15) | 64
+              bytes[8] = (bytes[8] & 63) | 128
+              const hex = Array.from(bytes, n => n.toString(16).padStart(2, '0')).join('')
+              const requestId = `${hex.slice(0,8)}-${hex.slice(8,12)}-${hex.slice(12,16)}-${hex.slice(16,20)}-${hex.slice(20)}`
+              intent = { workspaceId, text, requestId }
+              requestIntents.current.set(workspaceId, intent)
+            }
+            const value = await rpc('create', intent)
+            requestIntents.current.delete(workspaceId)
             setRequest('')
-            setStatus(t('requestStarted'))
+            setStatus(value.warning || t('requestStarted'))
           } catch (failure) {
             setError(failure instanceof Error ? failure.message : String(failure))
           } finally {
@@ -442,6 +456,7 @@ window.__ModuleLoader__.load({
 
         const chooseWorkspace = (next) => {
           setWorkspaceId(next)
+          setListLimit(50)
           setDetailOpen(false)
           setSelected(null)
           setDocumentText('')
@@ -523,8 +538,8 @@ window.__ModuleLoader__.load({
                       onChange: event => chooseWorkspace(event.target.value),
                     }, workspaces.map(workspace =>
                       h('option', { key: workspace.id, value: workspace.id },
-                        (resultCounts.get(workspace.id) || 0) > 0
-                          ? `${workspace.title} (${resultCounts.get(workspace.id)})`
+                        workspace.resultCount > 0
+                          ? `${workspace.title} (${workspace.resultCount})`
                           : workspace.title))),
                   ),
                 h('textarea', {
@@ -543,6 +558,13 @@ window.__ModuleLoader__.load({
                   },
                 }),
                 h('div', { className: 'quire-row', style: { justifyContent: 'flex-end' } },
+                  !busy && requestIntents.current.has(workspaceId) ? h('button', {
+                    type: 'button', className: 'quire-btn', onClick: () => {
+                      requestIntents.current.delete(workspaceId)
+                      setRequest('')
+                      setError('')
+                    },
+                  }, t('discardAttempt')) : null,
                   h('button', {
                     type: 'button',
                     className: 'quire-btn primary',
@@ -553,15 +575,18 @@ window.__ModuleLoader__.load({
               ),
               h('div', { className: 'quire-list-head' },
                 h('span', null, t('results')),
-                h('span', null, String(results.length + pendingForWorkspace.length)),
+                h('span', null, currentWorkspace?.indexError ? '—' : String((currentWorkspace?.resultCount || 0) + (currentWorkspace?.pendingCount || 0))),
               ),
               h('div', { className: 'quire-list' },
                 pendingForWorkspace.map(item =>
                   h('div', { className: 'quire-pending', key: `pending-${item.id}` },
                     h('span', { className: 'quire-card-title' }, item.text),
-                    h('span', { className: 'quire-card-meta' }, item.finished ? t('noResult') : t('running')),
+                    h('span', { className: 'quire-card-meta' }, item.delivery === 'prepared' ? t('notDispatched')
+                      : item.delivery === 'unknown' || (!item.running && !item.finished) ? `${t('unconfirmed')}: ${item.sessionId}`
+                      : item.running ? t('running') : t('noResult')),
                   ),
                 ),
+                currentWorkspace?.indexError ? h('div', { className: 'quire-error', role: 'alert' }, currentWorkspace.indexError) :
                 results.length === 0 && pendingForWorkspace.length === 0
                   ? h('div', { className: 'quire-empty' },
                     h('h2', null, t('noResults')),
@@ -581,6 +606,9 @@ window.__ModuleLoader__.load({
                         [item.workspaceTitle, formatTime(item.createdAt)].filter(Boolean).join(' · ')),
                     ),
                   ),
+                (currentWorkspace?.resultCount > results.length || currentWorkspace?.pendingCount > pendingForWorkspace.length) && listLimit < 300
+                  ? h('button', { type: 'button', className: 'quire-btn', onClick: () => setListLimit(n => Math.min(n + 50, 300)) }, t('showMore'))
+                  : null,
               ),
             ) : null,
             showDetail ? h('section', { className: 'quire-detail' },
