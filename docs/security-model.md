@@ -3,7 +3,7 @@
 This is the current-law security model for Quire. The rationale is recorded in
 [ADR-0002](./adr/0002-host-mediated-result-interactions.md),
 [ADR-0004](./adr/0004-authenticated-loopback-rpc.md), and
-[ADR-0005](./adr/0005-restrict-panel-task-executors.md).
+[ADR-0008](./adr/0008-verify-host-permissions-before-dispatch.md).
 
 ## Trust boundaries
 
@@ -47,8 +47,9 @@ not interpreted as instructions by the Host; it is data in the prompt.
 
 - `/quire` is registered on the existing DSH web server; there is no second
   listener, port, or static result directory.
-- Every request is checked with `ctx.connection.requestRejection(req)` before the
-  route runs.
+- Before reading the request, the route calls `ctx.connection.admit(req)` and
+  requires a live owner peer. Host rejections are honored (401, 403, 503);
+  missing, malformed or throwing admission checks cannot dispatch work.
 - `.quire` HTML is read by the authenticated `result` method, not served as a
   static file.
 - The route lives inside the Host plugin's effect scope; disabling the bundle
@@ -59,14 +60,27 @@ not interpreted as instructions by the Host; it is data in the prompt.
 A session created by the Quire composer is a presentation task, not a coding
 task:
 
-- The Host resolves the new agent and calls
-  `agent.ctx.tools.restrict({ allow: ['present_result'] })`.
+- The Host restricts inherited tools on the new agent, checks that its effective
+  registry exposes exactly Quire's `present_result` definition, and installs an
+  execution guard so later registrations cannot expand this live agent's authority.
 - The prompt tells the agent not to inspect the workspace, run commands, edit
   files, or use subagents.
-- If restriction cannot be applied, the prompt is the fallback guard; this is
-  explicitly weaker and should be logged or surfaced in future work.
-- The restriction applies only to sessions created from the panel. A manually
-  created DSH session keeps its normal tools.
+- If confirmation fails the panel returns an error. A session may already have
+  been allocated, but no presentation prompt is sent. The prompt is not an
+  authorization fallback.
+- Presentation prompts are text-only and delivered to the exact verified agent,
+  with a final live-agent and peer check. A replacement agent cannot receive an
+  old dispatch. A Quire follow-up to a known presentation session rechecks the
+  agent after a restart; scopes do not persist with a session ID. These are
+  guarantees for work submitted **through Quire**, not native DSH actions.
+- Session origin is trusted workspace metadata, independent of the bounded list
+  of requests. Each new panel request writes a presentation marker before
+  dispatch. When a newly observed, empty, non-fork DSH session first publishes,
+  an unmarked session is recorded as native. Such sessions use ordinary DSH
+  approval and tools; they are not restricted by Quire. A retained legacy
+  panel request is positive evidence of presentation origin. If provenance
+  is unknown (e.g. an old session with no marker and a trimmed index), the
+  panel does not guess or inspect transcripts: open the original DSH session.
 
 The session still inherits the profile's model and approval policy. If the
 profile asks for approval, a restricted task may still stall; the session remains

@@ -63,11 +63,12 @@ Search the ADRs — including rejected ones — before re-proposing a direction.
 4. **Verify.** Run the repository checks:
    ```sh
    node --check index.js
-   node --check client.js
+    node --check client.js
+    npm test
    node scripts/check-docs.mjs
    npm pack --dry-run
    ```
-   There is no unit or browser test suite yet. Exercise the interactive loop in
+   The regression suite uses isolated mocks; exercise the interactive loop in
    the DSH Web UI for behavior changes, and test at a narrow viewport for mobile
    work.
 5. **Document.** Update the current-law document. If the change hits an ADR
@@ -87,10 +88,10 @@ Search the ADRs — including rejected ones — before re-proposing a direction.
 - **Do not expose `.quire` as static files.** Result HTML can contain workspace
   data. Read it through the authenticated `result` method.
 - **Do not remove authentication.** `/quire` must call
-  `ctx.connection.requestRejection(req)` before doing work.
+  `ctx.connection.admit(req)` and require a live owner peer before doing work.
 - **Do not bypass executor restriction.** Panel-created sessions must resolve the
-  agent and call `agent.ctx.tools.restrict({ allow: ['present_result'] })`, with
-  the presentation-only prompt as the fallback. See ADR-0005.
+  agent, restrict inherited tools, verify the effective registry, and guard calls
+  before dispatch. A prompt alone is not a fallback. See ADR-0008.
 - **No external resources in result pages.** No network, remote fonts, remote
   scripts, or remote images. Inline CSS/JS/SVG/canvas only.
 - **No secrets or user data in git.** Do not commit `.quire/`, result pages,

@@ -48,7 +48,7 @@ stacking both surfaces; the rationale and keyboard fit are in ADR-0007.
 - Session creation: `ctx.sessionController.create({ workspaceId })` and `prompt`.
 
 The storage, RPC, and executor decisions are recorded in ADR-0003, ADR-0004,
-and ADR-0005.
+and ADR-0008.
 
 ### Browser half
 
@@ -77,10 +77,10 @@ The result-medium decision is recorded in ADR-0001.
 - CSP blocks network, parent access, storage, forms, frames, and objects.
 - The bridge reports only selection, questions, and action requests.
 - A follow-up is a user-confirmed session prompt.
-- The Host channel is authenticated by DSH's connection rejection policy.
+- The Host channel requires a live owner peer admitted by DSH.
 
 The authority boundary is recorded in ADR-0002; the panel-task restriction is
-ADR-0005.
+ADR-0008.
 
 ## 7. Scope
 
@@ -118,6 +118,6 @@ The v1 scope decision is recorded in ADR-0006.
 - [ADR-0002](./docs/adr/0002-host-mediated-result-interactions.md) — untrusted, host-mediated pages.
 - [ADR-0003](./docs/adr/0003-workspace-local-result-store.md) — workspace-local `.quire` storage.
 - [ADR-0004](./docs/adr/0004-authenticated-loopback-rpc.md) — authenticated loopback RPC.
-- [ADR-0005](./docs/adr/0005-restrict-panel-task-executors.md) — restricted panel executors.
+- [ADR-0008](./docs/adr/0008-verify-host-permissions-before-dispatch.md) — verify Host permissions before dispatch.
 - [ADR-0006](./docs/adr/0006-no-task-scheduler-in-v1.md) — no scheduler in v1.
 - [ADR-0007](./docs/adr/0007-mobile-single-pane-navigation.md) — single-pane mobile navigation.

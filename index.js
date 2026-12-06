@@ -13,9 +13,11 @@ import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { defineTool, ToolArgsError, ToolContextUnavailableError } from '@deepseek-ai/dsh-tools'
+import { createUserMessage } from '@deepseek-ai/dsh-llm'
+import { readSessionOrigin, writeSessionOrigin } from './session-origin.js'
 
 export const name = 'quire'
-export const inject = ['tools', 'sessionController', 'workspaceRegistry', 'webServer', 'connection']
+export const inject = ['tools', 'agents', 'sessionController', 'workspaceRegistry', 'webServer', 'connection']
 
 const RPC_PATH = '/quire'
 const RESULTS_DIR = '.quire'
@@ -147,6 +149,13 @@ function cleanRequests(value) {
 export function apply(ctx) {
   /** Serialize index read/modify/write per workspace. */
   const indexQueues = new Map()
+  const guardedAgents = new WeakSet()
+  const freshSessions = new WeakSet()
+  ctx.on('session/created', session => {
+    // Only a newly observed empty, non-fork session is known to have no legacy
+    // work. Resumed/unknown sessions must not gain authority by inference.
+    if (session.firstLiveSeq === 0 && session.header.isSeeded === false) freshSessions.add(session)
+  })
 
   async function readIndex(workspacePath) {
     try {
@@ -221,6 +230,12 @@ export function apply(ctx) {
     exec.signal?.throwIfAborted()
 
     const sessionId = exec.agent.session.id
+    if (guardedAgents.has(exec.agent)) {
+      // Metadata recovery must never relabel a known restricted agent as native.
+      await writeSessionOrigin(workspace.path, sessionId, 'presentation')
+    } else if (freshSessions.has(exec.agent.session) && !(await readSessionOrigin(workspace.path, sessionId))) {
+      await writeSessionOrigin(workspace.path, sessionId, 'native')
+    }
     const resultId = randomUUID()
     const directory = join(workspace.path, RESULTS_DIR, 'results', resultIdFor(sessionId))
     await mkdir(directory, { recursive: true })
@@ -372,7 +387,7 @@ export function apply(ctx) {
     }
   }
 
-  async function createRequest(payload) {
+  async function createRequest(payload, signal) {
     const workspaceId = typeof payload?.workspaceId === 'string' ? payload.workspaceId : ''
     const text = typeof payload?.text === 'string' ? payload.text.trim() : ''
     if (workspaceId.length === 0) throw new Error('workspaceId is required')
@@ -381,25 +396,14 @@ export function apply(ctx) {
     if (workspace === undefined) throw new Error('workspace not found')
     const created = await ctx.sessionController.create({ workspaceId: workspace.id })
     const sessionId = created.sessionId
-    const resolved = await ctx.sessionController.resolveAgent(sessionId)
-    if (resolved && 'agent' in resolved) {
-      try {
-        resolved.agent.ctx.tools.restrict({ allow: ['present_result'] })
-      } catch {
-        // The prompt still asks the agent to use only present_result.
-      }
-    }
+    await writeSessionOrigin(workspace.path, sessionId, 'presentation')
+    const agent = await confirmPresentationAgent(sessionId)
     try {
       await ctx.sessionController.rename({ sessionId, title: text.replace(/\s+/g, ' ').slice(0, 80) })
     } catch {
       // A title is helpful, not required.
     }
-    await ctx.sessionController.prompt({
-      requestId: randomUUID(),
-      sessionId,
-      mode: 'queue',
-      content: [{ type: 'text', text: buildRequestPrompt(text, workspace) }],
-    }, AbortSignal.timeout(30_000))
+    dispatchPresentation(agent, buildRequestPrompt(text, workspace), randomUUID(), 'queue', signal)
     await withIndex(workspace.path, async () => {
       const index = await readIndex(workspace.path)
       index.requests.unshift({
@@ -415,18 +419,70 @@ export function apply(ctx) {
     return { sessionId }
   }
 
-  async function followup(payload) {
+  async function confirmPresentationAgent(sessionId) {
+    try {
+      const { agent } = await ctx.sessionController.resolveAgent(sessionId)
+      if (!agent || agent.id !== sessionId) throw new Error('Unavailable agent')
+      freshSessions.delete(agent.session)
+      const tools = agent.ctx.tools
+      // restrict masks inherited registrations only. Local registrations (or a
+      // program root) can still be visible: verify the actual agent's registry.
+      if (!guardedAgents.has(agent)) {
+        const restricted = tools.restrict({ allow: [tool.name] })
+        if (typeof restricted !== 'function') throw new Error('Unavailable restriction')
+        // Guard late or shadowing registrations even after the registry check.
+        const guarded = tools.guard(exec => exec.definition === tool ? undefined : 'Only present_result is allowed')
+        if (typeof guarded !== 'function') throw new Error('Unavailable execution guard')
+        guardedAgents.add(agent)
+      }
+      const visible = tools.getAll(agent)
+      if (visible.length !== 1 || visible[0] !== tool) {
+        throw new Error('Unexpected effective tool set')
+      }
+      return agent
+    } catch {
+      throw new Error('Request not sent: Quire could not verify presentation-only tools. Check the DSH session preset and tool registry before retrying.')
+    }
+  }
+
+  function dispatchPresentation(agent, text, requestId, mode, signal) {
+    signal.throwIfAborted()
+    if (ctx.agents.get(agent.id) !== agent) throw new Error('Session changed before dispatch. Reopen the session and retry.')
+    // The controller re-resolves by ID. Deliver this text-only owner message
+    // synchronously on the exact agent we checked, never on a replacement.
+    const message = createUserMessage({ content: [{ type: 'text', text }], source: { kind: 'user', rpcId: requestId } })
+    if (mode === 'steer') agent.steer(message)
+    else agent.followup(message)
+  }
+
+  async function followup(payload, signal) {
     const sessionId = typeof payload?.sessionId === 'string' ? payload.sessionId : ''
     const text = typeof payload?.text === 'string' ? payload.text.trim() : ''
     const mode = payload?.mode === 'steer' ? 'steer' : 'queue'
     if (sessionId.length === 0) throw new Error('sessionId is required')
     if (text.length === 0 || text.length > MAX_PROMPT) throw new Error(`follow-up text must be 1-${MAX_PROMPT} characters`)
+    const resolved = await ctx.sessionController.resolveAgent(sessionId)
+    const workspace = await workspaceForCwd(resolved?.agent?.session?.header?.cwd)
+    if (!workspace) throw new Error('Cannot verify the session workspace. Open the session in DSH to continue.')
+    let origin = await readSessionOrigin(workspace.path, sessionId)
+    if (guardedAgents.has(resolved.agent) || (await readIndex(workspace.path)).requests.some(request => request.sessionId === sessionId)) {
+      if (origin === 'native') throw new Error('Conflicting session origin. Open the session in DSH to continue.')
+      if (!origin) await writeSessionOrigin(workspace.path, sessionId, 'presentation')
+      origin = 'presentation'
+    }
+    if (origin === 'presentation') {
+      const agent = await confirmPresentationAgent(sessionId)
+      dispatchPresentation(agent, buildFollowupPrompt(text, payload?.context), randomUUID(), mode, signal)
+      return { accepted: true }
+    }
+    if (origin !== 'native') throw new Error('Unknown session origin. Open the session in DSH to continue.')
+    signal.throwIfAborted()
     await ctx.sessionController.prompt({
       requestId: randomUUID(),
       sessionId,
       mode,
       content: [{ type: 'text', text: buildFollowupPrompt(text, payload?.context) }],
-    }, AbortSignal.timeout(30_000))
+    }, AbortSignal.any([signal, AbortSignal.timeout(30_000)]))
     return { accepted: true }
   }
 
@@ -442,10 +498,10 @@ export function apply(ctx) {
     return { ...record, workspaceTitle: workspace.title, document }
   }
 
-  async function dispatch(endpoint, payload) {
+  async function dispatch(endpoint, payload, signal) {
     if (endpoint === 'state') return state()
-    if (endpoint === 'create') return createRequest(payload)
-    if (endpoint === 'followup') return followup(payload)
+    if (endpoint === 'create') return createRequest(payload, signal)
+    if (endpoint === 'followup') return followup(payload, signal)
     if (endpoint === 'result') return result(payload)
     throw new Error(`unknown endpoint ${endpoint}`)
   }
@@ -462,12 +518,24 @@ export function apply(ctx) {
     kind: 'prefix',
     path: RPC_PATH,
     handler: async (req, res) => {
-      const rejection = typeof ctx.connection?.requestRejection === 'function'
-        ? ctx.connection.requestRejection(req)
-        : undefined
-      if (rejection !== undefined) {
-        res.writeHead(rejection, { 'content-type': 'text/plain; charset=utf-8' })
-        res.end(rejection === 401 ? 'unauthorized' : 'forbidden')
+      let admission
+      try {
+        admission = ctx.connection.admit(req)
+      } catch {
+        // An unavailable verifier must not be mistaken for an admitted Peer.
+      }
+      const deny = status => res.writeHead(status, { 'content-type': 'text/plain; charset=utf-8' })
+        .end(status === 401 ? 'unauthorized' : status === 403 ? 'forbidden' : 'authentication unavailable')
+      if (!admission || typeof admission !== 'object' || 'rejection' in admission || !admission.peer?.principal || typeof admission.peer.signal?.aborted !== 'boolean') {
+        deny([401, 403, 503].includes(admission?.rejection) ? admission.rejection : 503)
+        return
+      }
+      if (admission.peer.signal.aborted) {
+        deny(401)
+        return
+      }
+      if (admission.peer.principal.kind !== 'owner') {
+        deny(403)
         return
       }
       const pathname = new URL(req.url ?? '/', 'http://dsh.internal').pathname
@@ -491,6 +559,10 @@ export function apply(ctx) {
           .end(JSON.stringify(failure('invalid-request', `invalid request body: ${String(error)}`)))
         return
       }
+      if (admission.peer.signal.aborted) {
+        deny(401)
+        return
+      }
       const rpcId = typeof message?.rpcId === 'string' ? message.rpcId : 'invalid-request'
       if (message?.type !== 'client-request' || typeof message.method !== 'string' || message.method !== endpoint) {
         res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' })
@@ -498,10 +570,12 @@ export function apply(ctx) {
         return
       }
       try {
-        const value = await dispatch(endpoint, message.payload)
+        const value = await dispatch(endpoint, message.payload, admission.peer.signal)
+        if (admission.peer.signal.aborted) return deny(401)
         res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' })
           .end(JSON.stringify({ type: 'server-response', rpcId, result: { ok: true, value } }))
       } catch (error) {
+        if (admission.peer.signal.aborted) return deny(401)
         const messageText = error instanceof Error ? error.message : String(error)
         res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' })
           .end(JSON.stringify(failure(rpcId, messageText)))
