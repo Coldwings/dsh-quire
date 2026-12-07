@@ -815,7 +815,9 @@ window.__ModuleLoader__.load({
                       onKeyDown: e => { if (e.key === 'Escape' && e.currentTarget.open) {
                         e.preventDefault(); e.stopPropagation(); e.currentTarget.open = false; e.currentTarget.querySelector('summary')?.focus()
                       } },
-                      onBlur: e => { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false },
+                      // A touch activation in Safari can blur without a new focus target.
+                      // Do not close the disclosure before that button receives its click.
+                      onBlur: e => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false },
                     },
                       h('summary', { className: latestPage && latestPage.id !== selected?.id ? 'has-news' : undefined,
                         'aria-label': latestPage && latestPage.id !== selected?.id ? `${t('pageDetails')} · ${t('ready')}` : t('pageDetails'),

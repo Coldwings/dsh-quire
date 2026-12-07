@@ -118,6 +118,9 @@ for (const width of [320, 390]) test(`phone header at ${width}: compact navigati
   assert.equal(more.children[0].type, 'summary'); assert.equal(more.children[0].props['aria-label'], 'pageDetails')
   const inside = more.children[1].children.filter(Boolean)
   assert.ok(inside.some(n => n.children.includes(`session: ${longSession}`))); assert.ok(inside.some(n => n.children.includes('nativePermissions')))
+  const disclosure = { open: true, contains: () => false }
+  more.props.onBlur({ currentTarget: disclosure, relatedTarget: null }); assert.equal(disclosure.open, true)
+  more.props.onBlur({ currentTarget: disclosure, relatedTarget: {} }); assert.equal(disclosure.open, false)
   assert.equal(p.pick('iframe').props.srcDoc, 'demo page')
   chat.props.onClick(); await p.flush(); assert.equal(p.pick('h2', n => n.props.title === longSession).children[0], longSession)
 })
