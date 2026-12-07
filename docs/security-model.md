@@ -47,9 +47,7 @@ not interpreted as instructions by the Host; it is data in the prompt.
 
 - `/quire` is registered on the existing DSH web server; there is no second
   listener, port, or static result directory.
-- Before reading the request, the route calls `ctx.connection.admit(req)` and
-  requires a live owner peer. Host rejections are honored (401, 403, 503);
-  missing, malformed or throwing admission checks cannot dispatch work.
+- WebServer authenticates the request before invoking the route (`auth: 'required'`). Quire requires the owner principal from the handler's peer argument before reading input; it does not authenticate the raw request a second time. A missing peer fails closed, a non-owner is denied, and the peer's revocation signal remains in force. See [ADR-0011](./adr/0011-use-the-webserver-route-peer.md).
 - `.quire` HTML is read by the authenticated `result` method, not served as a
   static file.
 - The route lives inside the Host plugin's effect scope; disabling the bundle

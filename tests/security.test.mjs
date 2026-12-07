@@ -90,6 +90,19 @@ for (const [name, setup] of [
   })
 }
 
+test('the route uses the owner admitted by WebServer without authenticating a second time', async t => {
+  const f = await fixture(t)
+  let admissions = 0
+  f.ctx.connection.admit = () => {
+    if (++admissions !== 1) throw new Error('The raw request must not be authenticated again')
+    return { peer: f.owner }
+  }
+  const res = await f.send('state', {})
+  assert.equal(res.code, 200)
+  assert.equal(JSON.parse(res.text).result.ok, true)
+  assert.equal(admissions, 1)
+})
+
 test('admitted owner and confirmed tools dispatch exactly one presentation prompt', async t => {
   const f = await fixture(t)
   const res = await f.send()

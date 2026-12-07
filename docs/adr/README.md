@@ -118,3 +118,4 @@ historical reference is necessary.
 | [0008](./0008-verify-host-permissions-before-dispatch.md) | Verify host permissions before dispatch | superseded by ADR-0010 |
 | [0009](./0009-record-request-delivery-before-dispatch.md) | Record request identity before dispatch and page within the workspace | accepted |
 | [0010](./0010-continue-work-in-its-harness-session.md) | Continue work in its Harness session | accepted |
+| [0011](./0011-use-the-webserver-route-peer.md) | Consume the peer admitted by WebServer | accepted |
