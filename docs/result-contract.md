@@ -78,7 +78,9 @@ Every message is posted to the parent as `{ source: "quire", kind, ... }`. The
 parent accepts it only when `event.source` is the current result iframe. The
 bridge cannot call tools, mutate a session, read the parent, or persist data.
 
-`host.select` and `host.action` prepare context. `host.ask` offers a suggestion; only an explicit user action appends it to the draft and focuses the composer. None of these messages sends a prompt. When the user sends a page reference, the Host verifies the workspace, session and result against the index and uses the stored title. Reading an older result neither forks the session nor rewinds its history.
+`host.select` and `host.action` prepare context, not questions. `host.ask` offers a complete question in the **host panel**; it neither inserts text nor focuses the editor. The displayed suggestion captures the supplied data (or the selection at suggestion time). The reader may send that question directly or edit a separate copy. Either choice preserves the existing free-text draft and its selection. A click inside generated HTML never sends a prompt. When origin is unknown, the action prepares a native draft for explicit review rather than sending. See [ADR-0012](./adr/0012-offer-questions-without-overwriting-drafts.md).
+
+When the user sends a page reference, the Host verifies the workspace, session and result against the index and uses the stored title. Reading an older result neither forks the session nor rewinds its history.
 
 In the panel, the workspace/result pair owns the displayed document, draft,
 selection, and follow-up feedback. Changing pages cannot retarget a pending

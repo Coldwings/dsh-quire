@@ -265,7 +265,7 @@ export function apply(ctx) {
       'Publish an interactive artifact in this session when a page helps the user. Plain replies, clarification and ongoing work need no page. '
       + 'Use it for reports, dashboards, comparisons, or any result the user should be able to operate. '
       + 'The page may use inline CSS, JavaScript, SVG, or canvas; it must not use external URLs, fonts, scripts, or network requests. '
-      + 'Call host.select(label, data) on meaningful selections, host.ask(question, data) to prefill a follow-up, '
+      + 'Call host.select(label, data) on meaningful selections, host.ask(question, data) to suggest a question for the user to send or edit in Quire (do not claim it was inserted or sent), '
       + 'and host.action(id, payload) to request a host action. '
       + 'After publishing, refer to the page rather than repeating its contents. '
       + 'Requires a session running inside a registered DSH workspace.',
@@ -328,7 +328,7 @@ export function apply(ctx) {
       '- Do not inspect or edit the workspace, do not run commands, and do not use subagents.',
       '- Inline CSS, JavaScript, SVG, or canvas only; no external URLs, fonts, scripts, or network requests.',
       '- Mobile-first; at least 320px wide; do not set a fixed full-screen height.',
-      '- Call `host.select(label, data)` when the user makes a meaningful selection, `host.ask(question, data)` to prefill a follow-up, and `host.action(id, payload)` to request a host action. These are optional, but they make the page useful.',
+      '- Call `host.select(label, data)` when the user makes a meaningful selection, `host.ask(question, data)` to suggest a complete question for the user to send or edit in Quire, and `host.action(id, payload)` to request a host action. Do not claim a suggestion was inserted or sent.',
       '- The page runs in a sandbox. Do not try to access the parent page, storage, or the network.',
       '- Do not repeat the page content in your reply. End with one short sentence.',
     ].join('\n')

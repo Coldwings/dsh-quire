@@ -18,7 +18,7 @@ function stateFor({ workspaceId, offset, limit }) {
   return { workspaces, results, sessions, requests: [] }
 }
 
-async function mount({ page = stateFor, deferState = () => false } = {}) {
+async function mount({ page = stateFor, deferState = () => false, mobile = false } = {}) {
   let Panel, tree, cursor, dirty = true
   const slots = [], effects = [], pending = [], timers = new Set(), listeners = new Map()
   let stateCalls = 0
@@ -59,7 +59,7 @@ async function mount({ page = stateFor, deferState = () => false } = {}) {
   }
   const window = {
     __ModuleLoader__: { load: ({ factory }) => factory(() => react).apply(ctx) },
-    matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+    matchMedia: () => ({ matches: mobile, addEventListener() {}, removeEventListener() {} }),
     addEventListener: (name, fn) => listeners.set(name, fn), removeEventListener: name => listeners.delete(name),
   }
   vm.runInNewContext(source, { window, Error, crypto: webcrypto, localStorage: { getItem: () => 'w1', setItem() {} },
@@ -87,6 +87,7 @@ async function mount({ page = stateFor, deferState = () => false } = {}) {
   assert.equal(pending.length, 0, 'opening the panel must not implicitly fetch a result')
   return {
     flush, pick, take,
+    button(label) { return pick('button', n => n.children.includes(label)).props },
     open(id) { pick('button', n => n.props.key === id).props.onClick(); render(); return take('result') },
     async workspace(id) { pick('select').props.onChange({ target: { value: id } }); render(); await flush() },
     draft() { return pick('textarea', n => n.props.placeholder === 'followUpPlaceholder').props },
@@ -174,7 +175,7 @@ test('moving between workspaces preserves both the unsent work text and its retr
   const b = run(); assert.equal(b.payload.workspaceId, 'w2'); assert.notEqual(b.payload.requestId, a.payload.requestId)
 })
 
-test('an iframe suggestion cannot steal focus, change a draft or send until the reader acts', async () => {
+test('sending the exact offered question requires a host click, not typing or replacing a draft', async () => {
   const p = await mount(); p.open('a').ok({ document: 'A' }); await p.flush()
   let focusCalls = 0
   p.draft().ref.current = { focus() { focusCalls++ } }
@@ -182,10 +183,56 @@ test('an iframe suggestion cannot steal focus, change a draft or send until the 
   p.message({ kind: 'ask', question: 'A suggested question', data: { label: 'suggested selection' } })
   assert.equal(p.draft().value, 'My question'); assert.equal(focusCalls, 0); assert.equal(p.has('selected: original'), true)
   assert.throws(() => p.take('followup'), /missing followup RPC/)
-  p.pick('button', n => n.children.some(s => typeof s === 'string' && s.includes('A suggested question'))).props.onClick()
-  assert.equal(p.draft().value, 'My question\nA suggested question'); assert.equal(p.has('selected: suggested selection'), true)
-  assert.throws(() => p.take('followup'), /missing followup RPC/)
-  assert.equal(p.send().payload.text, 'My question\nA suggested question')
+  const confirm = p.button('sendQuestion'); confirm.onClick(); confirm.onClick()
+  const call = p.take('followup'); assert.throws(() => p.take('followup'), /missing followup RPC/)
+  assert.equal(call.payload.text, 'A suggested question'); assert.equal(call.payload.sessionId, 'w1-a')
+  assert.equal(call.payload.context.selection.label, 'suggested selection'); assert.equal(call.payload.context.resultId, 'a')
+  call.ok({ accepted: true }); await p.flush()
+  assert.equal(p.draft().value, 'My question'); assert.equal(p.has('selected: original'), true)
+  assert.equal(p.has('questionSent'), true); assert.equal(p.has('A suggested question'), false)
+})
+
+test('a new suggestion, or navigation to another result, cannot retarget a pending confirmation', async () => {
+  const p = await mount(); p.open('a').ok({ document: 'A' }); await p.flush()
+  p.select('south'); p.message({ kind: 'ask', question: 'first' }); const stale = p.button('sendQuestion')
+  p.message({ kind: 'ask', question: 'second' }); stale.onClick(); assert.throws(() => p.take('followup'))
+  p.select('north'); p.button('sendQuestion').onClick(); const send = p.take('followup')
+  assert.equal(send.payload.context.selection.label, 'south', 'capture context at suggestion time')
+  p.message({ kind: 'ask', question: 'third' }); p.open('b').ok({ document: 'B' }); await p.flush()
+  send.ok({ accepted: true }); await p.flush(); assert.equal(p.has('questionSent'), false)
+  p.open('a').ok({ document: 'A' }); await p.flush(); assert.equal(p.has('third'), true); assert.equal(p.has('questionSent'), false)
+})
+
+test('mobile keeps the free-text editor collapsed and edits a suggestion separately, including after a failure', async () => {
+  const p = await mount({ mobile: true }); p.open('a').ok({ document: 'A' }); await p.flush()
+  assert.throws(() => p.draft()); p.select('south'); assert.throws(() => p.take('followup'))
+  p.button('composeQuestion').onClick(); p.draft().onChange({ target: { value: 'untouched' } })
+  p.button('hideEditor').onClick(); assert.throws(() => p.draft())
+  p.message({ kind: 'ask', question: 'why?' }); assert.throws(() => p.draft()); p.button('editQuestion').onClick()
+  assert.equal(p.draft().value, 'why?'); p.draft().onChange({ target: { value: 'custom why?' } })
+  p.draft().onKeyDown({ key: 'Enter', nativeEvent: { isComposing: true }, preventDefault: assert.fail }); assert.throws(() => p.take('followup'))
+  p.message({ kind: 'ask', question: 'later?' }); assert.equal(p.draft().value, 'custom why?')
+  p.button('sendQuestion').onClick(); const send = p.take('followup'); assert.equal(send.payload.text, 'custom why?')
+  send.fail(); await p.flush(); await p.poll(); assert.equal(p.has('delivery failed'), true); assert.equal(p.draft().value, 'custom why?')
+  p.button('sendQuestion').onClick(); p.take('followup').ok({ accepted: true }); await p.flush()
+  assert.equal(p.has('later?'), true); assert.throws(() => p.draft()); p.button('resumeDraft').onClick()
+  assert.equal(p.draft().value, 'untouched'); assert.equal(p.has('selected: south'), true)
+})
+
+test('unknown origin prepares only a native draft; blocked, unloaded and read-only results cannot send', async () => {
+  for (const origin of ['unknown', 'blocked', 'unloaded', 'presentation', 'native']) {
+    const p = await mount({ mobile: true, page: q => { const state = stateFor(q); return { ...state, sessions: state.sessions.map(s => ({ ...s, origin })) } } })
+    const readOnly = origin === 'native'
+    p.open('a').ok({ document: 'A', readOnly }); await p.flush(); p.message({ kind: 'ask', question: 'why?' })
+    if (readOnly) { assert.throws(() => p.button('sendQuestion')); continue }
+    const button = p.button(origin === 'unknown' ? 'prepareQuestion' : 'sendQuestion')
+    if (origin === 'blocked' || origin === 'unloaded') { assert.equal(button.disabled, true); button.onClick(); assert.throws(() => p.take('followup')); continue }
+    button.onClick(); const call = p.take('followup'); assert.equal(call.payload.sessionId, 'w1-a')
+    if (origin === 'unknown') {
+      call.ok({ delivery: 'native-draft', sessionId: 'w1-a', text: 'bounded transfer' }); await p.flush()
+      assert.equal(p.has('questionSent'), false); assert.equal(p.button('prepareQuestion').disabled, true)
+    } else { call.ok({ accepted: true }); await p.flush(); assert.equal(p.has('questionSent'), true) }
+  }
 })
 
 test('workspace counts are independent of rows and a late page cannot replace a newer workspace selection', async () => {
