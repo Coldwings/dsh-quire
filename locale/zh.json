@@ -49,6 +49,8 @@
   "newActivity": "会话有新动态",
   "needsInput": "需要你回应",
   "openConversation": "查看对话",
+  "shortChat": "对话",
+  "pageDetails": "页面信息和更多操作",
   "viewPage": "查看页面",
   "workingIn": "工作区",
   "nativeUnavailable": "暂时无法载入会话。请重试，或在 DSH 中打开。",

@@ -56,7 +56,7 @@ window.__ModuleLoader__.load({
         workPlaceholder: '开始一项工作，或从下方继续已有会话……', startWork: '开始新工作',
         workPermissions: '在所选工作区新建 DSH 会话，沿用其工具和审批设置。',
         ready: '成果可查看', newActivity: '会话有新动态', needsInput: '需要你回应',
-        openConversation: '查看对话', viewPage: '查看页面', workingIn: '工作区',
+        openConversation: '查看对话', shortChat: '对话', pageDetails: '页面信息和更多操作', viewPage: '查看页面', workingIn: '工作区',
         nativeUnavailable: '暂时无法载入会话。请重试，或在 DSH 中打开。',
         editorInSidebar: '此会话已在侧栏中打开。请在那里继续，或先关闭侧栏会话。',
         previous: '上一页', next: '下一页', idle: '空闲', tryAgain: '重试',
@@ -104,7 +104,7 @@ window.__ModuleLoader__.load({
         workPlaceholder: 'Start new work, or continue an existing session below…', startWork: 'Start new work',
         workPermissions: 'Starts a DSH session in this workspace with its normal tools and approvals.',
         ready: 'Result available', newActivity: 'New session activity', needsInput: 'Your response is needed',
-        openConversation: 'View conversation', viewPage: 'View page', workingIn: 'Workspace',
+        openConversation: 'View conversation', shortChat: 'Chat', pageDetails: 'Details and more actions', viewPage: 'View page', workingIn: 'Workspace',
         nativeUnavailable: 'The conversation is unavailable. Retry or open it in DSH.',
         editorInSidebar: 'This session is open in a sidebar. Continue there, or close that session tab first.',
         previous: 'Previous', next: 'Next', idle: 'Idle', tryAgain: 'Retry',
@@ -197,9 +197,19 @@ window.__ModuleLoader__.load({
   .quire-card-title{font-size:14px}
   .quire-empty{padding:18px 14px;max-width:none}
   .quire-empty h2{font-size:18px}
-  .quire-detail-head{padding:8px 10px;gap:8px}
+  .quire-detail-head{flex:none;position:relative;z-index:1;gap:2px;padding:2px 4px}
+  .quire-detail-title{flex:1;min-width:0}
   .quire-detail-title h2{font-size:14px}
-  .quire-detail-head .quire-btn{font-size:12px;padding:7px 9px;flex:none}
+  .quire-detail-head .quire-btn,.quire-details>summary{display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:44px;min-height:44px;padding:0 8px;border:0;background:transparent;color:inherit;font:inherit;font-weight:600;cursor:pointer}
+  .quire-details>summary{font-size:20px;list-style:none;border-radius:8px}
+  .quire-details>summary::-webkit-details-marker{display:none}
+  .quire-details>summary:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#2f5d46);outline-offset:-2px}
+  .quire-detail-menu{position:absolute;inset-inline-end:4px;top:100%;width:min(19rem,calc(100% - 8px));max-height:48vh;overflow:auto;padding:10px;border:1px solid var(--dsw-alias-border-l2,#d7dbe0);border-radius:8px;background:var(--dsw-alias-bg-base,#fff);color:var(--dsw-alias-label-primary,#1f2328);overflow-wrap:anywhere}
+  .quire-detail-menu p{margin:0 0 8px}
+  .quire-detail-menu .quire-btn{width:100%;white-space:normal;text-align:start;justify-content:start;border-top:1px solid var(--dsw-alias-border-l2,#d7dbe0)}
+  .quire-chat-link,.quire-details>summary{position:relative}
+  .quire-detail:has(.quire-mobile-activity) .quire-chat-link::after,.quire-details>summary.has-news::after{content:'';position:absolute;top:5px;inset-inline-end:4px;width:7px;height:7px;border-radius:50%;background:var(--dsw-alias-brand-primary,#2f5d46)}
+  .quire-sr-only{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
   .quire-frame-wrap{min-height:0}
   .quire-frame{overscroll-behavior:contain}
   .quire-followup{padding:8px 10px calc(10px + env(safe-area-inset-bottom));gap:6px}
@@ -288,7 +298,7 @@ window.__ModuleLoader__.load({
       }
 
       function WorkContent({ sessionId, useSession, useSessions, useConversation, useSessionRetainInfo,
-        inputActions, renderFactorySlot, page, events, transfer, onTransferred, onConversation, onNative }) {
+        inputActions, renderFactorySlot, page, events, transfer, onTransferred, onConversation, onNative, mobile }) {
         const session = useSession(s => s)
         const active = useConversation(s => s.activeTargets.size > 0)
         const summary = useSessions(s => s.byId[sessionId])
@@ -310,9 +320,11 @@ window.__ModuleLoader__.load({
         const activity = Boolean(page && activityFor === page)
         if (page) {
           if (!pending && !activity && !transfer) return null
-          return h('div', { className: 'quire-notices', 'aria-live': 'polite' },
-            pending || activity ? h('button', { type: 'button', className: 'quire-btn', onClick: onConversation },
-              `${t(pending ? 'needsInput' : 'newActivity')} · ${t('openConversation')}`) : null,
+          return h('div', { className: mobile && !transfer ? 'quire-sr-only' : 'quire-notices', 'aria-live': 'polite' },
+            pending || activity ? mobile
+              ? h('span', { className: 'quire-mobile-activity quire-sr-only', id: 'quire-chat-activity' }, t(pending ? 'needsInput' : 'newActivity'))
+              : h('button', { type: 'button', className: 'quire-btn', onClick: onConversation },
+                `${t(pending ? 'needsInput' : 'newActivity')} · ${t('openConversation')}`) : null,
             transfer ? h('button', { type: 'button', className: 'quire-btn', onClick: () => {
               const span = inputActions.captureInsertion()
               // Collapse a retained native editor selection: never replace a user's text/chips.
@@ -793,18 +805,38 @@ window.__ModuleLoader__.load({
                       : null,
                     h('div', { className: 'quire-detail-title' },
                       h('h2', { title: selected?.title || work?.title || workId }, selected?.title || work?.title || t('conversation')),
-                      h('div', { className: 'quire-card-meta' },
+                      !mobile && h('div', { className: 'quire-card-meta' },
                         [workspace?.title, work?.title || shortId(workId)].filter(Boolean).join(' · ')),
                     ),
-                    h('button', { type: 'button', className: 'quire-btn', disabled: !classified, onClick: openSession }, t(origin === 'native' ? 'openSession' : 'nativePermissions')),
+                    mobile && selected && !selected.readOnly && work && h('button', { type: 'button', className: 'quire-btn quire-chat-link',
+                      'aria-label': t('openConversation'), 'aria-describedby': 'quire-chat-activity',
+                      onClick: () => showConversation(workId) }, t('shortChat')),
+                    mobile ? h('details', { className: 'quire-details', key: key || workId,
+                      onKeyDown: e => { if (e.key === 'Escape' && e.currentTarget.open) {
+                        e.preventDefault(); e.stopPropagation(); e.currentTarget.open = false; e.currentTarget.querySelector('summary')?.focus()
+                      } },
+                      onBlur: e => { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false },
+                    },
+                      h('summary', { className: latestPage && latestPage.id !== selected?.id ? 'has-news' : undefined,
+                        'aria-label': latestPage && latestPage.id !== selected?.id ? `${t('pageDetails')} · ${t('ready')}` : t('pageDetails'),
+                        title: t('pageDetails'),
+                      }, '⋯'),
+                      h('div', { className: 'quire-detail-menu' },
+                        selected && h('p', null, `${t('result')}: ${selected.title}`),
+                        h('p', null, `${t('workspace')}: ${workspace?.title || workspaceId}`),
+                        h('p', null, `${t('session')}: ${work?.title || workId}`),
+                        latestPage && latestPage.id !== selected?.id && h('button', { type: 'button', className: 'quire-btn', onClick: () => void openResult(latestPage) }, `${t('ready')} · ${latestPage.title}`),
+                        h('button', { type: 'button', className: 'quire-btn', disabled: !classified || !!selected?.readOnly, onClick: openSession }, t('nativePermissions')),
+                      ),
+                    ) : h('button', { type: 'button', className: 'quire-btn', disabled: !classified, onClick: openSession }, t(origin === 'native' ? 'openSession' : 'nativePermissions')),
                   ),
                   h('div', { className: 'quire-notices' },
-                    selected && work ? h('button', { type: 'button', className: 'quire-btn', onClick: () => showConversation(workId) }, t('openConversation')) : null,
-                    latestPage && latestPage.id !== selected?.id ? h('button', { type: 'button', className: 'quire-btn',
+                    !mobile && selected && work ? h('button', { type: 'button', className: 'quire-btn', onClick: () => showConversation(workId) }, t('openConversation')) : null,
+                    !mobile && latestPage && latestPage.id !== selected?.id ? h('button', { type: 'button', className: 'quire-btn',
                       onClick: () => void openResult(latestPage) }, `${t('ready')} · ${latestPage.title}`) : null,
                     mobile && (refreshError || error || status) ? h('span', { role: 'status' }, error || refreshError || status) : null),
                   work && (selected && canReference || sessionCanEmbed) && SessionProvider && renderSlot ? h(SessionArea, { key: workId, SessionProvider, renderSlot, sessionId: workId,
-                    page: key, transfer: origin === 'unknown' ? composer.transfer : '', onTransferred: success => {
+                    page: key, mobile, transfer: origin === 'unknown' ? composer.transfer : '', onTransferred: success => {
                       if (!success) { updateComposer(key, old => ({ ...old, error: t('nativeUnavailable') })); return }
                       setNativeConsent(consentKey); editComposer({ transfer: '', error: '' }); showConversation(workId)
                     }, onNative: openSession, onConversation: () => showConversation(workId) })

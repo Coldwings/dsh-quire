@@ -70,6 +70,14 @@ test('native draft handoff only on explicit click, collapses selection and never
   assert.deepEqual(inserted, { text: '\nquestion + old result reference', start: 4, end: 4, draftRev: 8 }); assert.equal(done, true)
 })
 
+test('mobile pending input adds an accessible activity indicator, not another navigation row', () => {
+  const { render, pending } = setup(); pending.set('B', { key: '42' })
+  const tree = render({ mobile: true, page: 'old', onConversation() { assert.fail('no unsolicited navigation') } })
+  assert.equal(tree.props.className, 'quire-sr-only'); assert.equal(tree.props['aria-live'], 'polite')
+  assert.equal(tree.children[0].type, 'span'); assert.equal(tree.children[0].props.id, 'quire-chat-activity')
+  assert.equal(tree.children[0].children[0], 'needsInput')
+})
+
 test('do not mount a duplicate editable root while same session is held in native sidebar chat', () => {
   const { render, components } = setup()
   assert.equal(render({ useSessionRetainInfo: () => ({ retainedBy: { sidebarChat: 1 } }) }).children[0].children[0], 'editorInSidebar')

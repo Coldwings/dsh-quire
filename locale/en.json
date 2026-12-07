@@ -49,6 +49,8 @@
   "newActivity": "New session activity",
   "needsInput": "Your response is needed",
   "openConversation": "View conversation",
+  "shortChat": "Chat",
+  "pageDetails": "Details and more actions",
   "viewPage": "View page",
   "workingIn": "Workspace",
   "nativeUnavailable": "The conversation is unavailable. Retry or open it in DSH.",
