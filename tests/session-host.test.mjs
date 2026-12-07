@@ -41,7 +41,7 @@ async function fixture(t) {
       yield JSON.stringify({ type: 'client-request', rpcId: 'r', method, payload })
     } }
     let reply
-    await route.handler(req, { writeHead(code) { assert.equal(code, 200); return this }, end(text) { reply = JSON.parse(text).result } })
+    await route.handler(req, { writeHead(code) { assert.equal(code, 200); return this }, end(text) { reply = JSON.parse(text).result } }, ctx.connection.admit().peer)
     return reply
   }
   return { root, add, workspaces, sessions, prompts, archivedSessionIds, ctx, call }

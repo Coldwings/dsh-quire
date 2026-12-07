@@ -41,7 +41,12 @@ async function fixture(t) {
       calls.push(['body'])
       yield JSON.stringify({ type: 'client-request', rpcId: 'r', method, payload })
     } }
-    await route.handler(req, res)
+    assert.equal(route.auth, 'required')
+    // Simulate the WebServer boundary: a rejected request never reaches the route.
+    let admission
+    try { admission = ctx.connection.admit() } catch { /* unavailable verifier */ }
+    if (admission?.rejection) res.writeHead(admission.rejection).end('denied by host')
+    else await route.handler(req, res, admission?.peer)
     return res
   }
   return { path, ctx, agent, owner, lifetime, calls, send, observeSession, getTool: () => registered, getGuard: () => guard }
@@ -84,6 +89,19 @@ for (const [name, setup] of [
     assert.equal(f.calls.filter(([kind]) => kind === 'prompt').length, 0)
   })
 }
+
+test('the route uses the owner admitted by WebServer without authenticating a second time', async t => {
+  const f = await fixture(t)
+  let admissions = 0
+  f.ctx.connection.admit = () => {
+    if (++admissions !== 1) throw new Error('The raw request must not be authenticated again')
+    return { peer: f.owner }
+  }
+  const res = await f.send('state', {})
+  assert.equal(res.code, 200)
+  assert.equal(JSON.parse(res.text).result.ok, true)
+  assert.equal(admissions, 1)
+})
 
 test('admitted owner and confirmed tools dispatch exactly one presentation prompt', async t => {
   const f = await fixture(t)

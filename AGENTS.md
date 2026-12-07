@@ -87,8 +87,7 @@ Search the ADRs — including rejected ones — before re-proposing a direction.
   bridge message; truncate labels, questions, and ids at the documented limits.
 - **Do not expose `.quire` as static files.** Result HTML can contain workspace
   data. Read it through the authenticated `result` method.
-- **Do not remove authentication.** `/quire` must call
-  `ctx.connection.admit(req)` and require a live owner peer before doing work.
+- **Do not remove authentication.** Register `/quire` with `auth: 'required'` and require the live owner peer supplied by WebServer. Never infer identity from the raw request or proxy headers.
 - **Keep ordinary and legacy dispatch distinct.** `startWork` uses native session tools, permissions and approvals. Legacy `create` requires a verified presentation-only executor and an execution guard. Do not reinterpret a retry, a page reference, or unknown provenance as ordinary dispatch authority.
 - **Keep the destination explicit.** Resume the selected workspace/session, including before a page exists. A new result must not change focus, the page being read or the draft. A page reference belongs to its original workspace and session. See ADR-0010.
 - **No external resources in result pages.** No network, remote fonts, remote
