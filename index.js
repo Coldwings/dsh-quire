@@ -632,24 +632,21 @@ export function apply(ctx) {
   const route = {
     kind: 'prefix',
     path: RPC_PATH,
-    handler: async (req, res) => {
-      let admission
-      try {
-        admission = ctx.connection.admit(req)
-      } catch {
-        // An unavailable verifier must not be mistaken for an admitted Peer.
-      }
+    auth: 'required',
+    handler: async (req, res, peer) => {
+      // WebServer has already authenticated the carrier request. Use that
+      // principal and its lifetime; never infer identity from proxy headers.
       const deny = status => res.writeHead(status, { 'content-type': 'text/plain; charset=utf-8' })
         .end(status === 401 ? 'unauthorized' : status === 403 ? 'forbidden' : 'authentication unavailable')
-      if (!admission || typeof admission !== 'object' || 'rejection' in admission || !admission.peer?.principal || typeof admission.peer.signal?.aborted !== 'boolean') {
-        deny([401, 403, 503].includes(admission?.rejection) ? admission.rejection : 503)
+      if (!peer?.principal || typeof peer.signal?.aborted !== 'boolean') {
+        deny(503)
         return
       }
-      if (admission.peer.signal.aborted) {
+      if (peer.signal.aborted) {
         deny(401)
         return
       }
-      if (admission.peer.principal.kind !== 'owner') {
+      if (peer.principal.kind !== 'owner') {
         deny(403)
         return
       }
@@ -674,7 +671,7 @@ export function apply(ctx) {
           .end(JSON.stringify(failure('invalid-request', `invalid request body: ${String(error)}`)))
         return
       }
-      if (admission.peer.signal.aborted) {
+      if (peer.signal.aborted) {
         deny(401)
         return
       }
@@ -685,12 +682,12 @@ export function apply(ctx) {
         return
       }
       try {
-        const value = await dispatch(endpoint, message.payload, admission.peer.signal)
-        if (admission.peer.signal.aborted) return deny(401)
+        const value = await dispatch(endpoint, message.payload, peer.signal)
+        if (peer.signal.aborted) return deny(401)
         res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' })
           .end(JSON.stringify({ type: 'server-response', rpcId, result: { ok: true, value } }))
       } catch (error) {
-        if (admission.peer.signal.aborted) return deny(401)
+        if (peer.signal.aborted) return deny(401)
         const messageText = error instanceof Error ? error.message : String(error)
         res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' })
           .end(JSON.stringify(failure(rpcId, messageText)))

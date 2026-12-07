@@ -50,7 +50,7 @@ async function fixture(t) {
     const req = Object.assign(Readable.from([JSON.stringify({ type: 'client-request', method, payload, rpcId: 'test' })]),
       { method: 'POST', url: `/quire/${method}`, headers: {} })
     let response
-    await handler(req, { writeHead() { return this }, end(v) { response = v } })
+    await handler(req, { writeHead() { return this }, end(v) { response = v } }, { principal: { kind: 'owner' }, signal })
     return JSON.parse(response).result
   }
   return { spaces, sessions, prompts, controller, rpc, mount, tools, index: id => join(root, id, '.quire', 'index.json') }
