@@ -119,4 +119,4 @@ historical reference is necessary.
 | [0009](./0009-record-request-delivery-before-dispatch.md) | Record request identity before dispatch and page within the workspace | accepted |
 | [0010](./0010-continue-work-in-its-harness-session.md) | Continue work in its Harness session | accepted |
 | [0011](./0011-use-the-webserver-route-peer.md) | Consume the peer admitted by WebServer | accepted |
-| [0012](./0012-offer-questions-without-overwriting-drafts.md) | Offer complete questions without overwriting drafts | proposed |
+| [0012](./0012-offer-questions-without-overwriting-drafts.md) | Offer complete questions without overwriting drafts | accepted |

@@ -67,6 +67,8 @@
   "hideEditor": "Collapse editor",
   "cancelEdit": "Cancel edit",
   "questionSent": "Suggested question sent.",
+  "retryQuestion": "Retry this question",
+  "failedQuestion": "Delivery not confirmed",
   "discard": "Discard this retry",
   "uncertain": "Delivery unconfirmed",
   "reviewDraft": "Review draft in conversation (native permissions)",

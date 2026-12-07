@@ -159,6 +159,7 @@ client-request envelope carries an `rpcId`; the server-response envelope carries
 | `create` | `{ workspaceId, text, requestId }` | `{ sessionId, delivery: "accepted", warning? }` |
 | `startWork` | `{ workspaceId, text, requestId }` | `{ sessionId, delivery: "accepted", warning? }` |
 | `followup` | `{ workspaceId, sessionId, text, context?, mode? }` | `{ accepted: true }` or `{ delivery: "native-draft", sessionId, text }` |
+| `prepareFollowup` | `{ workspaceId, sessionId, text, context? }` | `{ delivery: "native-draft", sessionId, text }` only; never dispatches |
 | `result` | `{ workspaceId, resultId }` | `{ document }` |
 
 `create`, `startWork` and `followup` accept 1–18,000 characters of trimmed request text. `startWork` queues the user's text in an ordinary session; `create` keeps the legacy presentation-only gate. The two intents have distinct receipt digests and must never be translated into one another.
@@ -174,6 +175,8 @@ Each row carries Quire's `origin` hint. Unselected rows report `unloaded`: the H
 `followup` supports `mode: "steer"` for a running session; the panel uses the
 default queue mode. The RPC requires successful owner admission by DSH; missing
 verification stops dispatch. `.quire` is never served as a static directory.
+
+When a control offers to **prepare a draft**, it must call `prepareFollowup`, not `followup`. It has the same ownership, visibility, text and result-reference checks but no dispatch path; it rejects a presentation or blocked destination. A newer client talking to a Host without this endpoint surfaces the error and does not retry against `followup`.
 
 ## Compatibility
 

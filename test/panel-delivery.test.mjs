@@ -203,6 +203,17 @@ test('a new suggestion, or navigation to another result, cannot retarget a pendi
   p.open('a').ok({ document: 'A' }); await p.flush(); assert.equal(p.has('third'), true); assert.equal(p.has('questionSent'), false)
 })
 
+test('a failed suggestion keeps its original text and context when another suggestion arrived in flight', async () => {
+  const p = await mount(); p.open('a').ok({ document: 'A' }); await p.flush()
+  p.message({ kind: 'ask', question: 'first', data: { label: 'x' } }); p.button('sendQuestion').onClick(); const first = p.take('followup')
+  p.message({ kind: 'ask', question: 'second', data: { label: 'y' } }); first.fail(); await p.flush(); await p.poll()
+  assert.equal(p.has('second'), true); assert.equal(p.has('failedQuestion: first'), true)
+  assert.equal(p.button('sendQuestion').disabled, true); p.button('retryQuestion').onClick(); const retry = p.take('followup')
+  assert.equal(retry.payload.text, 'first'); assert.equal(retry.payload.context.selection.label, 'x')
+  retry.ok({ accepted: true }); await p.flush(); assert.equal(p.has('failedQuestion: first'), false); assert.equal(p.has('second'), true)
+  p.button('sendQuestion').onClick(); assert.equal(p.take('followup').payload.context.selection.label, 'y')
+})
+
 test('mobile keeps the free-text editor collapsed and edits a suggestion separately, including after a failure', async () => {
   const p = await mount({ mobile: true }); p.open('a').ok({ document: 'A' }); await p.flush()
   assert.throws(() => p.draft()); p.select('south'); assert.throws(() => p.take('followup'))
@@ -211,6 +222,7 @@ test('mobile keeps the free-text editor collapsed and edits a suggestion separat
   p.message({ kind: 'ask', question: 'why?' }); assert.throws(() => p.draft()); p.button('editQuestion').onClick()
   assert.equal(p.draft().value, 'why?'); p.draft().onChange({ target: { value: 'custom why?' } })
   p.draft().onKeyDown({ key: 'Enter', nativeEvent: { isComposing: true }, preventDefault: assert.fail }); assert.throws(() => p.take('followup'))
+  p.draft().onKeyDown({ key: 'Enter', nativeEvent: { isComposing: false, keyCode: 229 }, preventDefault: assert.fail }); assert.throws(() => p.take('followup'))
   p.message({ kind: 'ask', question: 'later?' }); assert.equal(p.draft().value, 'custom why?')
   p.button('sendQuestion').onClick(); const send = p.take('followup'); assert.equal(send.payload.text, 'custom why?')
   send.fail(); await p.flush(); await p.poll(); assert.equal(p.has('delivery failed'), true); assert.equal(p.draft().value, 'custom why?')
@@ -227,8 +239,9 @@ test('unknown origin prepares only a native draft; blocked, unloaded and read-on
     if (readOnly) { assert.throws(() => p.button('sendQuestion')); continue }
     const button = p.button(origin === 'unknown' ? 'prepareQuestion' : 'sendQuestion')
     if (origin === 'blocked' || origin === 'unloaded') { assert.equal(button.disabled, true); button.onClick(); assert.throws(() => p.take('followup')); continue }
-    button.onClick(); const call = p.take('followup'); assert.equal(call.payload.sessionId, 'w1-a')
+    button.onClick(); const call = p.take(origin === 'unknown' ? 'prepareFollowup' : 'followup'); assert.equal(call.payload.sessionId, 'w1-a')
     if (origin === 'unknown') {
+      assert.throws(() => p.take('followup'), 'no fallback to the side-effecting endpoint')
       call.ok({ delivery: 'native-draft', sessionId: 'w1-a', text: 'bounded transfer' }); await p.flush()
       assert.equal(p.has('questionSent'), false); assert.equal(p.button('prepareQuestion').disabled, true)
     } else { call.ok({ accepted: true }); await p.flush(); assert.equal(p.has('questionSent'), true) }

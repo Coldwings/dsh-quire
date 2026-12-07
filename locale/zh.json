@@ -67,6 +67,8 @@
   "hideEditor": "收起输入框",
   "cancelEdit": "取消编辑",
   "questionSent": "建议追问已发送。",
+  "retryQuestion": "重试此追问",
+  "failedQuestion": "未确认送达的追问",
   "discard": "放弃这次重试",
   "uncertain": "派发状态待核实",
   "reviewDraft": "带着引用到原生权限的对话中确认",

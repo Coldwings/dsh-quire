@@ -126,6 +126,20 @@ test('latest session artifact is independent of selected workspace page; unknown
   assert.equal(f.prompts.length, 0)
 })
 
+test('draft preparation never dispatches when session provenance changed since the user previewed the action', async t => {
+  const f = await fixture(t)
+  for (const origin of ['unknown', 'native', 'presentation']) {
+    f.add(origin, 'A')
+    if (origin !== 'unknown') await writeSessionOrigin(f.workspaces[0].path, origin, origin)
+    const prepared = await f.call('prepareFollowup', { workspaceId: 'A', sessionId: origin, text: 'Review me first' })
+    if (origin === 'presentation') assert.equal(prepared.ok, false)
+    else assert.deepEqual(prepared.value, { delivery: 'native-draft', sessionId: origin, text: 'Review me first' })
+    assert.equal((await f.call('prepareFollowup', { workspaceId: 'B', sessionId: origin, text: 'Foreign' })).ok, false)
+    assert.equal((await f.call('prepareFollowup', { workspaceId: 'A', sessionId: origin, text: 'Bad ref', context: { resultId: 'missing' } })).ok, false)
+  }
+  assert.deepEqual(f.prompts, [])
+})
+
 test('retained legacy records are presentation-only; conflicting native marker blocks dispatch', async t => {
   const f = await fixture(t)
   f.add('legacy', 'A')

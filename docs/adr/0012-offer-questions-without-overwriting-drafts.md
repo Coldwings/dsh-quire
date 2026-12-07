@@ -1,6 +1,6 @@
 # ADR-0012: Offer complete questions without overwriting drafts
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-07
 - Supersedes: none
 - Binds: result bridge guidance, page follow-up controls, result contract
@@ -15,7 +15,7 @@ Treat `ask` as a preview of a question and its context, not a command. Give the 
 
 ## Consequences
 
-One host confirmation suffices for an eligible, known session. Narrow screens can keep free-text input collapsed until requested. Pending delivery, failures, edits and late responses remain scoped to the originating result. No bridge protocol, Host RPC or session privilege is added.
+One host confirmation suffices for an eligible, known session. Narrow screens can keep free-text input collapsed until requested. Pending delivery, failures, edits and late responses remain scoped to the originating result. A dedicated prepare-only Host endpoint enforces the review action even if session provenance changes between the preview and the request. An older Host must reject it rather than dispatching. No iframe bridge or session privilege is added.
 
 ## Alternatives considered
 

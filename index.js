@@ -552,7 +552,7 @@ export function apply(ctx) {
     return mode === 'steer' ? agent.steer(message) : agent.followup(message)
   }
 
-  async function followup(payload, signal) {
+  async function followup(payload, signal, prepareOnly = false) {
     const sessionId = typeof payload?.sessionId === 'string' ? payload.sessionId : ''
     const text = typeof payload?.text === 'string' ? payload.text.trim() : ''
     const mode = payload?.mode === 'steer' ? 'steer' : 'queue'
@@ -573,6 +573,11 @@ export function apply(ctx) {
     }
     const message = buildFollowupPrompt(text, context)
     const origin = await originFor(workspace, sessionId, index)
+    if (prepareOnly) {
+      requireMember(workspace, sessionId, signal)
+      if (origin !== 'unknown' && origin !== 'native') throw new Error('The session permissions changed. Review this session before continuing.')
+      return { delivery: 'native-draft', sessionId, text: message }
+    }
     if (origin === 'presentation') {
       const resolvedAgent = await workspaceAgent(workspace, sessionId)
       await writeSessionOrigin(workspace.path, sessionId, origin)
@@ -617,6 +622,7 @@ export function apply(ctx) {
     if (endpoint === 'create') return createRequest(payload, signal)
     if (endpoint === 'startWork') return startWork(payload, signal)
     if (endpoint === 'followup') return followup(payload, signal)
+    if (endpoint === 'prepareFollowup') return followup(payload, signal, true)
     if (endpoint === 'result') return result(payload)
     throw new Error(`unknown endpoint ${endpoint}`)
   }

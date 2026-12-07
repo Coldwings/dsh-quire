@@ -63,7 +63,7 @@ window.__ModuleLoader__.load({
         chooseWork: '选择会话或成果，或发起一项新工作。',
         suggestion: '建议追问', sendQuestion: '发送这条追问', prepareQuestion: '准备原生草稿', editQuestion: '编辑建议',
         composeQuestion: '写追问', resumeDraft: '继续写草稿', hideEditor: '收起输入框', cancelEdit: '取消编辑',
-        questionSent: '建议追问已发送。', discard: '放弃这次重试', uncertain: '派发状态待核实',
+        questionSent: '建议追问已发送。', retryQuestion: '重试此追问', failedQuestion: '未确认送达的追问', discard: '放弃这次重试', uncertain: '派发状态待核实',
         reviewDraft: '带着引用到原生权限的对话中确认', readonlyPage: '此页可阅读；原会话目前不可继续。',
         nativePermissions: '在 DSH 中打开（沿用原生权限）', consent: '继续此 DSH 会话（沿用原生权限）',
         unknownOrigin: '无法确认此会话原有的执行限制。继续前请确认使用当前 DSH 会话权限。',
@@ -113,7 +113,7 @@ window.__ModuleLoader__.load({
         chooseWork: 'Select a session or a result, or start new work.',
         suggestion: 'Suggested question', sendQuestion: 'Send this question', prepareQuestion: 'Prepare native draft', editQuestion: 'Edit suggestion',
         composeQuestion: 'Write a question', resumeDraft: 'Continue draft', hideEditor: 'Collapse editor', cancelEdit: 'Cancel edit',
-        questionSent: 'Suggested question sent.', discard: 'Discard this retry', uncertain: 'Delivery unconfirmed',
+        questionSent: 'Suggested question sent.', retryQuestion: 'Retry this question', failedQuestion: 'Delivery not confirmed', discard: 'Discard this retry', uncertain: 'Delivery unconfirmed',
         reviewDraft: 'Review draft in conversation (native permissions)', readonlyPage: 'This page is readable; its session is not available to continue.',
         nativePermissions: 'Open in DSH (native permissions)', consent: 'Continue using this DSH session’s permissions',
         unknownOrigin: 'The original execution limits could not be confirmed. Confirm before using the current DSH session permissions.',
@@ -625,13 +625,17 @@ window.__ModuleLoader__.load({
 
         const sendFollowup = async (suggestion = null) => {
           const text = (suggestion ? suggestion.question : draft).trim()
-          if (!canReference || !selected || activeResult.current !== key || !documentText || !text || (origin === 'unknown' && composer.transfer) || sends.current.has(key)) return
-          if (suggestion && suggestion !== composer.editingSuggestion && suggestion.id !== suggestionIds.current.get(key)) return
+          if (!canReference || !selected || activeResult.current !== key || !documentText || !text || composer.transfer || sends.current.has(key)) return
+          if (suggestion && composer.failedSuggestion && suggestion !== composer.failedSuggestion) return
+          if (suggestion && suggestion !== composer.failedSuggestion && suggestion !== composer.editingSuggestion && suggestion.id !== suggestionIds.current.get(key)) return
           sends.current.add(key)
           const revision = composer.revision
           updateComposer(key, old => ({ ...old, sending: true, transfer: '', transferFor: null, error: '', sent: false, questionSent: false }))
           try {
-            const reply = await rpc('followup', {
+            const prepareOnly = origin === 'unknown'
+            // A prepare click must never become a send if the Host's origin
+            // snapshot changed since rendering. Older Hosts reject this endpoint.
+            const reply = await rpc(prepareOnly ? 'prepareFollowup' : 'followup', {
               workspaceId: selected.workspaceId,
               sessionId: selected.sessionId,
               text,
@@ -640,20 +644,23 @@ window.__ModuleLoader__.load({
             if (reply?.delivery === 'native-draft') {
               if (reply.sessionId !== selected.sessionId || typeof reply.text !== 'string') throw new Error(t('nativeUnavailable'))
               updateComposer(key, old => ({ ...old, sending: false, transferFor: suggestion,
-                transfer: (suggestion ? old.suggestion === suggestion || old.editingSuggestion === suggestion : old.revision === revision) ? reply.text : '',
+                transfer: (suggestion ? old.suggestion === suggestion || old.editingSuggestion === suggestion || old.failedSuggestion === suggestion : old.revision === revision) ? reply.text : '',
               }))
               return
             }
-            if (reply?.accepted !== true) throw new Error(t('uncertain'))
+            if (prepareOnly || reply?.accepted !== true) throw new Error(t('uncertain'))
             updateComposer(key, old => suggestion ? { ...old, sending: false,
               questionSent: old.suggestion === suggestion || old.editingSuggestion === suggestion,
+              failedSuggestion: null,
               suggestion: old.suggestion?.id === suggestion.id ? null : old.suggestion,
               editingSuggestion: old.editingSuggestion === suggestion ? null : old.editingSuggestion,
             } : { ...old, sending: false, sent: old.revision === revision,
               ...(old.revision === revision ? { draft: '', context: null } : {}),
             })
           } catch (failure) {
-            updateComposer(key, old => ({ ...old, sending: false, error: failure instanceof Error ? failure.message : String(failure) }))
+            updateComposer(key, old => ({ ...old, sending: false, error: failure instanceof Error ? failure.message : String(failure),
+              ...(suggestion ? { failedSuggestion: suggestion } : {}),
+            }))
           } finally {
             sends.current.delete(key)
           }
@@ -698,7 +705,8 @@ window.__ModuleLoader__.load({
         const labelFor = ctx => ctx?.selection?.label || (ctx?.action?.id ? `action: ${ctx.action.id}` : '')
         const contextLabel = labelFor(editing ? editing.context : context)
         const feedback = composer.error || (composer.questionSent ? t('questionSent') : composer.sent ? t('sent') : '')
-        const canSend = canReference && !!documentText && !composer.sending && !(origin === 'unknown' && composer.transfer)
+        const canSend = canReference && !!documentText && !composer.sending && !composer.transfer
+        const retry = composer.failedSuggestion && composer.failedSuggestion !== suggestion ? composer.failedSuggestion : null
         const suggestAction = t(origin === 'unknown' ? 'prepareQuestion' : 'sendQuestion')
         const toggleEditor = () => {
           if (!composer.expanded) focusEditor.current = key
@@ -849,12 +857,13 @@ window.__ModuleLoader__.load({
                       onClick: () => void openResult(latestPage) }, `${t('ready')} · ${latestPage.title}`) : null,
                     mobile && (refreshError || error || status) ? h('span', { role: 'status' }, error || refreshError || status) : null),
                   work && (selected && canReference || sessionCanEmbed) && SessionProvider && renderSlot ? h(SessionArea, { key: workId, SessionProvider, renderSlot, sessionId: workId,
-                    page: key, transfer: origin === 'unknown' ? composer.transfer : '', onTransferred: success => {
+                    page: key, transfer: ['unknown', 'native'].includes(origin) ? composer.transfer : '', onTransferred: success => {
                       if (!success) { updateComposer(key, old => ({ ...old, error: t('nativeUnavailable') })); return }
                       setNativeConsent(consentKey)
                       editComposer({ transfer: '', transferFor: null, error: '',
                         ...(composer.transferFor && composer.transferFor.id === composer.suggestion?.id ? { suggestion: null } : {}),
-                        ...(composer.transferFor && composer.transferFor === editing ? { editingSuggestion: null } : {}),
+                         ...(composer.transferFor && composer.transferFor === editing ? { editingSuggestion: null } : {}),
+                         ...(composer.transferFor && composer.transferFor === composer.failedSuggestion ? { failedSuggestion: null } : {}),
                       })
                       showConversation(workId)
                     }, onNative: openSession, onConversation: () => showConversation(workId) })
@@ -877,11 +886,18 @@ window.__ModuleLoader__.load({
                       : h('div', { className: 'quire-frame-state', role: loadError ? 'alert' : 'status' }, loadError || t('loading')),
                   ) : null,
                   selected && !selected.readOnly ? h('div', { className: 'quire-followup' },
+                    retry ? h('div', { className: 'quire-question-actions' },
+                      h('p', { className: 'quire-question', tabIndex: 0 }, `${t('failedQuestion')}: ${retry.question}`),
+                      h('button', { type: 'button', className: 'quire-btn', disabled: !canSend,
+                        onClick: () => void sendFollowup(retry) }, t(origin === 'unknown' ? 'prepareQuestion' : 'retryQuestion')),
+                      h('button', { type: 'button', className: 'quire-btn', disabled: composer.sending,
+                        onClick: () => editComposer({ failedSuggestion: null, error: '', transfer: '' }) }, t('dismiss')),
+                    ) : null,
                     suggestion && !editing ? h(React.Fragment, null,
                       h('p', { className: 'quire-question', 'aria-label': t('suggestion'), tabIndex: 0 }, suggestion.question),
                       labelFor(suggestion.context) ? h('span', { className: 'quire-card-meta' }, `${t('selected')}: ${labelFor(suggestion.context)}`) : null,
                       h('div', { className: 'quire-question-actions' },
-                        h('button', { type: 'button', className: 'quire-btn primary', disabled: !canSend,
+                        h('button', { type: 'button', className: 'quire-btn primary', disabled: !canSend || !!retry,
                           onClick: () => void sendFollowup(suggestion) }, suggestAction),
                         h('button', { type: 'button', className: 'quire-btn', disabled: !canReference || composer.sending,
                           onClick: () => {
@@ -911,7 +927,7 @@ window.__ModuleLoader__.load({
                       onFocus: keepVisible,
                       enterKeyHint: 'send',
                       onKeyDown: event => {
-                        const composing = event.nativeEvent?.isComposing === true
+                        const composing = event.nativeEvent?.isComposing === true || event.nativeEvent?.keyCode === 229 || event.keyCode === 229
                         if (event.key === 'Enter' && !event.shiftKey && !composing && (mobile || event.ctrlKey || event.metaKey)) {
                           event.preventDefault()
                           void sendFollowup(editing)
@@ -925,7 +941,7 @@ window.__ModuleLoader__.load({
                       editorOpen ? h('button', {
                         type: 'button',
                         className: 'quire-btn primary',
-                        disabled: !canSend || !editorText.trim(),
+                        disabled: !canSend || !editorText.trim() || !!(editing && retry),
                         onClick: () => void sendFollowup(editing),
                       }, editing ? suggestAction : t(origin === 'unknown' ? 'prepareQuestion' : 'send')) : null,
                     ) : null,
