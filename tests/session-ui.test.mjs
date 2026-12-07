@@ -71,9 +71,15 @@ test('native draft handoff only on explicit click, collapses selection and never
 })
 
 test('mobile pending input adds an accessible activity indicator, not another navigation row', () => {
-  const { render, pending } = setup(); pending.set('B', { key: '42' })
-  const tree = render({ mobile: true, page: 'old', onConversation() { assert.fail('no unsolicited navigation') } })
-  assert.equal(tree.props.className, 'quire-sr-only'); assert.equal(tree.props['aria-live'], 'polite')
+  const { render, pending } = setup()
+  const props = { mobile: true, page: 'old', onConversation() { assert.fail('no unsolicited navigation') } }
+  const initial = render(props).children[0]
+  assert.equal(initial.props.role, 'status'); assert.equal(initial.props.id, 'quire-chat-activity'); assert.equal(initial.children[0], '')
+  assert.ok(!initial.props.className.includes('quire-mobile-activity'))
+  pending.set('B', { key: '42' })
+  const tree = render(props)
+  assert.equal(tree.props.className, 'quire-sr-only'); assert.equal(tree.children[0].props.role, 'status')
+  assert.ok(tree.children[0].props.className.includes('quire-mobile-activity'))
   assert.equal(tree.children[0].type, 'span'); assert.equal(tree.children[0].props.id, 'quire-chat-activity')
   assert.equal(tree.children[0].children[0], 'needsInput')
 })

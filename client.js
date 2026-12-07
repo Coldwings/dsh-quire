@@ -319,11 +319,11 @@ window.__ModuleLoader__.load({
         }, [page, events])
         const activity = Boolean(page && activityFor === page)
         if (page) {
-          if (!pending && !activity && !transfer) return null
-          return h('div', { className: mobile && !transfer ? 'quire-sr-only' : 'quire-notices', 'aria-live': 'polite' },
-            pending || activity ? mobile
-              ? h('span', { className: 'quire-mobile-activity quire-sr-only', id: 'quire-chat-activity' }, t(pending ? 'needsInput' : 'newActivity'))
-              : h('button', { type: 'button', className: 'quire-btn', onClick: onConversation },
+          if (!mobile && !pending && !activity && !transfer) return null
+          return h('div', { className: mobile && !transfer ? 'quire-sr-only' : 'quire-notices', 'aria-live': mobile ? undefined : 'polite' },
+            mobile ? h('span', { className: `quire-sr-only${pending || activity ? ' quire-mobile-activity' : ''}`, id: 'quire-chat-activity', role: 'status' },
+              pending || activity ? t(pending ? 'needsInput' : 'newActivity') : '')
+              : pending || activity ? h('button', { type: 'button', className: 'quire-btn', onClick: onConversation },
                 `${t(pending ? 'needsInput' : 'newActivity')} · ${t('openConversation')}`) : null,
             transfer ? h('button', { type: 'button', className: 'quire-btn', onClick: () => {
               const span = inputActions.captureInsertion()
@@ -809,7 +809,7 @@ window.__ModuleLoader__.load({
                         [workspace?.title, work?.title || shortId(workId)].filter(Boolean).join(' · ')),
                     ),
                     mobile && selected && !selected.readOnly && work && h('button', { type: 'button', className: 'quire-btn quire-chat-link',
-                      'aria-label': t('openConversation'), 'aria-describedby': 'quire-chat-activity',
+                      title: t('openConversation'), 'aria-describedby': 'quire-chat-activity',
                       onClick: () => showConversation(workId) }, t('shortChat')),
                     mobile ? h('details', { className: 'quire-details', key: key || workId,
                       onKeyDown: e => { if (e.key === 'Escape' && e.currentTarget.open) {
