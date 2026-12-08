@@ -9,9 +9,9 @@ Ask the agent to compare two revisions. It can ask which files matter, inspect t
 ## Project status
 
 - **Working name:** Quire (`dsh-quire`); Chinese subtitle: 页集.
-- **Release:** [`dsh-quire@0.1.1`](https://www.npmjs.com/package/dsh-quire) on npm. The continuous-session workflow described here is not in that release.
+- **Version:** `0.2.0` — continuous sessions and in-page follow-ups. [View the npm package](https://www.npmjs.com/package/dsh-quire).
 - **License:** MIT (see `LICENSE`).
-- **Repository:** public at [Coldwings/dsh-quire](https://github.com/Coldwings/dsh-quire); not yet listed in the Plugin Market.
+- **Repository:** [Coldwings/dsh-quire](https://github.com/Coldwings/dsh-quire).
 - **Compatibility:** built against DeepSeek Harness `0.2.3-alpha.3`; `engines.dsh` currently allows the `0.2.x` line.
 
 ## Vision
@@ -52,19 +52,13 @@ The screenshots use a demo workspace label and demo data.
 
 ## Marketplace
 
-Quire is being prepared for the community **Plugin Market** (`dshmarket`). The
+Quire was accepted into the [community catalog](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/21201) used by **Plugin Market** (`dshmarket`). The
 market reads the curated `awesome-dsh-plugin` catalog, not the npm registry
 directly. The submission entry, 180px raster icon, screenshots, and checklist
 are ready in this repository:
 
 - [marketplace/Coldwings__dsh-quire.yml](./marketplace/Coldwings__dsh-quire.yml)
 - [docs/marketplace.md](./docs/marketplace.md)
-
-The repository is public, carries the `dsh-plugin` topic, and `dsh-quire` is
-published on npm, but it is not listed in the Plugin Market yet. The repository
-is already older than the catalog's one-day threshold; the remaining step is the
-catalog pull request. See
-[docs/marketplace.md](./docs/marketplace.md).
 
 ## Documentation
 

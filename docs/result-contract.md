@@ -184,7 +184,7 @@ The in-page Send control uses `sendPageFollowup`. The Host compares the presente
 
 ## Compatibility
 
-The result contract is v1 while Quire is in the `0.1.x` prototype line. Additive
+The stored result contract remains v1 in Quire `0.2.0`. Additive
 bridge messages and new result kinds are allowed; removing or changing the
 meaning of an existing field, widening the sandbox/CSP, or changing the RPC
 envelope is a contract change and requires an ADR.
