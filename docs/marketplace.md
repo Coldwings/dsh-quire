@@ -67,11 +67,8 @@ Suggested GitHub repository metadata:
 - Topics: `dsh-plugin`, `deepseek-harness`, `deepseek`, `interactive`,
   `generative-ui`, `workbench`.
 - CI on `main`: passed (`node --check`, docs/ADR checks, `npm pack --dry-run`).
-- npm: `dsh-quire@0.1.1` published `2026-12-05T06:54:40Z`; `latest` is `0.1.1`,
-  maintainer `coldwings`, tarball verified (34 files). `0.1.0` remains available,
-  and the npm-created `0.0.0-stage` placeholder remains in the version list but
-  is not `latest`. The npm page now carries the current README.
-- Catalog PR: ready; the one-day age threshold is satisfied.
+- npm: check the live dist-tag with `npm view dsh-quire dist-tags.latest` and verify the release tarball as described below.
+- Catalog PR: [accepted on 2026-12-07](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/21201).
 
 ## npm account and publication
 
@@ -127,10 +124,7 @@ no longer supported, and a passkey-only account has no 6-digit OTP to type.
 Do not disable 2FA just to publish. Do not use a recovery code as a routine
 publish credential; recovery-code login can impose a security hold.
 
-Current state: the Harness npm user is logged in as `coldwings`, with email
-verified and 2FA mode `auth-and-writes`. `dsh-quire@0.1.1` is published and is
-the `latest` dist-tag. Future releases must bump the version; a published
-version cannot be overwritten.
+Check `npm whoami` before releasing. Bump the version for each release; a published version cannot be overwritten.
 
 ### 3. Prepare the package
 

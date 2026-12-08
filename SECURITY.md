@@ -25,7 +25,7 @@ address.
 ## Supported versions
 
 Quire is a pre-1.0 prototype. Security fixes apply to `main` and the latest
-`0.1.x` checkout. Older commits and forks are not maintained.
+release line. Older release lines and forks are not maintained.
 
 ## Trust model
 

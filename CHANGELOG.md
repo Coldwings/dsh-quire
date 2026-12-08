@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 — 2026-12-08
 
 - Send a complete page-suggested question from its host preview, or edit it separately without overwriting an unsent draft. On phones the free-text editor opens on demand.
 - Keep page follow-ups on the result, including eligible older sessions after explicit confirmation of the destination's current permissions. Opening the next page is the reader's choice.
