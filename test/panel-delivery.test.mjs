@@ -18,7 +18,7 @@ function stateFor({ workspaceId, offset, limit }) {
   return { workspaces, results, sessions, requests: [] }
 }
 
-async function mount({ page = stateFor, deferState = () => false } = {}) {
+async function mount({ page = stateFor, deferState = () => false, width = 1280 } = {}) {
   let Panel, tree, cursor, dirty = true
   const slots = [], effects = [], pending = [], timers = new Set(), listeners = new Map()
   let stateCalls = 0
@@ -59,7 +59,7 @@ async function mount({ page = stateFor, deferState = () => false } = {}) {
   }
   const window = {
     __ModuleLoader__: { load: ({ factory }) => factory(() => react).apply(ctx) },
-    matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+    matchMedia: () => ({ matches: width <= 760, addEventListener() {}, removeEventListener() {} }),
     addEventListener: (name, fn) => listeners.set(name, fn), removeEventListener: name => listeners.delete(name),
   }
   vm.runInNewContext(source, { window, Error, crypto: webcrypto, localStorage: { getItem: () => 'w1', setItem() {} },
@@ -101,6 +101,29 @@ async function mount({ page = stateFor, deferState = () => false } = {}) {
     async poll() { const before = stateCalls; const t = [...timers].find(t => t.ms === 2000); assert.ok(t); timers.delete(t); await t.fn(); await flush(); assert.equal(stateCalls, before + 1) },
   }
 }
+
+for (const width of [320, 390]) test(`phone header at ${width}: compact navigation, secondary actions behind disclosure`, async () => {
+  const longTitle = 'Long result title '.repeat(12), longSession = 'Long session description '.repeat(8)
+  const p = await mount({ width, page(payload) {
+    const state = stateFor(payload)
+    return { ...state, results: state.results.map(r => ({ ...r, title: longTitle })), sessions: state.sessions.map(s => ({ ...s, title: longSession })) }
+  } })
+  p.open('a').ok({ document: 'demo page' }); await p.flush()
+  const header = p.pick('div', n => n.props.className === 'quire-detail-head')
+  const [back, heading, chat, more] = header.children.filter(Boolean)
+  assert.equal(back.props['aria-label'], 'back'); assert.deepEqual(heading.children.filter(Boolean).map(n => n.type), ['h2'])
+  assert.equal(heading.children[0].children[0], longTitle)
+  assert.deepEqual(chat.children, ['shortChat']); assert.equal(chat.props['aria-label'], undefined, 'voice-control label matches visible text')
+  assert.equal(chat.props['aria-describedby'], 'quire-chat-activity'); assert.equal(more.type, 'details'); assert.ok(!more.props.open)
+  assert.equal(more.children[0].type, 'summary'); assert.equal(more.children[0].props['aria-label'], 'pageDetails')
+  const inside = more.children[1].children.filter(Boolean)
+  assert.ok(inside.some(n => n.children.includes(`session: ${longSession}`))); assert.ok(inside.some(n => n.children.includes('nativePermissions')))
+  const disclosure = { open: true, contains: () => false }
+  more.props.onBlur({ currentTarget: disclosure, relatedTarget: null }); assert.equal(disclosure.open, true)
+  more.props.onBlur({ currentTarget: disclosure, relatedTarget: {} }); assert.equal(disclosure.open, false)
+  assert.equal(p.pick('iframe').props.srcDoc, 'demo page')
+  chat.props.onClick(); await p.flush(); assert.equal(p.pick('h2', n => n.props.title === longSession).children[0], longSession)
+})
 
 for (const lateFirst of [true, false]) for (const staleFails of [true, false]) {
   test(`two result reads: first resolves last=${lateFirst}, first rejects=${staleFails}`, async () => {
