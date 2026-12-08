@@ -61,7 +61,8 @@ window.__ModuleLoader__.load({
         editorInSidebar: '此会话已在侧栏中打开。请在那里继续，或先关闭侧栏会话。',
         previous: '上一页', next: '下一页', idle: '空闲', tryAgain: '重试',
         chooseWork: '选择会话或成果，或发起一项新工作。',
-        suggestion: '建议追问', sendQuestion: '发送这条追问', prepareQuestion: '给提问附上本页引用', editQuestion: '编辑建议',
+        suggestion: '建议追问', sendQuestion: '发送这条追问', confirmSend: '确认发送', prepareQuestion: '改在对话中检查', editQuestion: '编辑建议',
+        oneSendNotice: '无法确认旧页原有的限制。确认发送后，仅这条追问沿用当前会话的工具和审批设置。', openNewPage: '查看新页面',
         composeQuestion: '写追问', resumeDraft: '继续写草稿', hideEditor: '收起输入框', cancelEdit: '取消编辑',
         questionSent: '建议追问已发送。', retryQuestion: '重试此追问', failedQuestion: '未确认送达的追问', discard: '放弃这次重试', uncertain: '派发状态待核实',
         reviewDraft: '去对话中确认发送', readonlyPage: '此页可阅读；原会话目前不可继续。',
@@ -112,7 +113,8 @@ window.__ModuleLoader__.load({
         editorInSidebar: 'This session is open in a sidebar. Continue there, or close that session tab first.',
         previous: 'Previous', next: 'Next', idle: 'Idle', tryAgain: 'Retry',
         chooseWork: 'Select a session or a result, or start new work.',
-        suggestion: 'Suggested question', sendQuestion: 'Send this question', prepareQuestion: 'Attach this page to the question', editQuestion: 'Edit suggestion',
+        suggestion: 'Suggested question', sendQuestion: 'Send this question', confirmSend: 'Confirm send', prepareQuestion: 'Review in conversation instead', editQuestion: 'Edit suggestion',
+        oneSendNotice: 'The original limits of this page are unknown. Confirm send to use the current session’s tools and approvals for this question only.', openNewPage: 'View new page',
         composeQuestion: 'Write a question', resumeDraft: 'Continue draft', hideEditor: 'Collapse editor', cancelEdit: 'Cancel edit',
         questionSent: 'Suggested question sent.', retryQuestion: 'Retry this question', failedQuestion: 'Delivery not confirmed', discard: 'Discard this retry', uncertain: 'Delivery unconfirmed',
         reviewDraft: 'Review in conversation before sending', readonlyPage: 'This page is readable; its session is not available to continue.',
@@ -626,32 +628,34 @@ window.__ModuleLoader__.load({
           }
         }
 
-        const sendFollowup = async (suggestion = null) => {
+        const sendFollowup = async (suggestion = null, intent = 'send') => {
           const text = (suggestion ? suggestion.question : draft).trim()
           if (!canReference || !selected || activeResult.current !== key || !documentText || !text || composer.transfer || sends.current.has(key)) return
+          const prepareOnly = intent === 'draft'
+          if (origin === 'unknown' && !prepareOnly && intent !== 'confirm-send') return
           if (suggestion && composer.failedSuggestion && suggestion !== composer.failedSuggestion) return
           if (suggestion && suggestion !== composer.failedSuggestion && suggestion !== composer.editingSuggestion && suggestion.id !== suggestionIds.current.get(key)) return
           sends.current.add(key)
           const revision = composer.revision
           updateComposer(key, old => ({ ...old, sending: true, transfer: '', transferFor: null, error: '', sent: false, questionSent: false }))
           try {
-            const prepareOnly = origin === 'unknown'
-            // A prepare click must never become a send if the Host's origin
-            // snapshot changed since rendering. Older Hosts reject this endpoint.
-            const reply = await rpc(prepareOnly ? 'prepareFollowup' : 'followup', {
+            // Never downgrade to a legacy RPC. The Host must recheck the exact
+            // origin shown to the user and can refuse a stale confirmation.
+            const reply = await rpc(prepareOnly ? 'prepareFollowup' : 'sendPageFollowup', {
               workspaceId: selected.workspaceId,
               sessionId: selected.sessionId,
               text,
               context: { resultId: selected.id, ...((suggestion ? suggestion.context : context) || {}) },
+              ...(prepareOnly ? {} : { expectedOrigin: origin, ...(origin === 'unknown' ? { confirmCurrentPermissions: true } : {}) }),
             })
-            if (reply?.delivery === 'native-draft') {
-              if (reply.sessionId !== selected.sessionId || typeof reply.text !== 'string') throw new Error(t('nativeUnavailable'))
+            if (prepareOnly) {
+              if (reply?.delivery !== 'native-draft' || reply.sessionId !== selected.sessionId || typeof reply.text !== 'string') throw new Error(t('nativeUnavailable'))
               updateComposer(key, old => ({ ...old, sending: false, transferFor: suggestion,
                 transfer: (suggestion ? old.suggestion === suggestion || old.editingSuggestion === suggestion || old.failedSuggestion === suggestion : old.revision === revision) ? reply.text : '',
               }))
               return
             }
-            if (prepareOnly || reply?.accepted !== true) throw new Error(t('uncertain'))
+            if (reply?.accepted !== true) throw new Error(t('uncertain'))
             updateComposer(key, old => suggestion ? { ...old, sending: false,
               questionSent: old.suggestion === suggestion || old.editingSuggestion === suggestion,
               failedSuggestion: null,
@@ -710,7 +714,9 @@ window.__ModuleLoader__.load({
         const feedback = composer.error || (composer.questionSent ? t('questionSent') : composer.sent ? t('sent') : '')
         const canSend = canReference && !!documentText && !composer.sending && !composer.transfer
         const retry = composer.failedSuggestion && composer.failedSuggestion !== suggestion ? composer.failedSuggestion : null
-        const suggestAction = t(origin === 'unknown' ? 'prepareQuestion' : 'sendQuestion')
+        const clickIntent = origin === 'unknown' ? 'confirm-send' : 'send'
+        const suggestAction = t(origin === 'unknown' ? 'confirmSend' : 'sendQuestion')
+        const consentHint = origin === 'unknown' ? 'quire-page-send-notice' : undefined
         const toggleEditor = () => {
           if (!composer.expanded) focusEditor.current = key
           updateComposer(key, old => ({ ...old, expanded: !old.expanded }))
@@ -857,7 +863,7 @@ window.__ModuleLoader__.load({
                   h('div', { className: 'quire-notices' },
                     selected && work ? h('button', { type: 'button', className: 'quire-btn', onClick: () => showConversation(workId) }, t('openConversation')) : null,
                     latestPage && latestPage.id !== selected?.id ? h('button', { type: 'button', className: 'quire-btn',
-                      onClick: () => void openResult(latestPage) }, `${t('ready')} · ${latestPage.title}`) : null,
+                      onClick: () => void openResult(latestPage) }, `${t(selected ? 'openNewPage' : 'ready')} · ${latestPage.title}`) : null,
                     mobile && (refreshError || error || status) ? h('span', { role: 'status' }, error || refreshError || status) : null),
                   work && (selected && canReference || sessionCanEmbed) && SessionProvider && renderSlot ? h(SessionArea, { key: workId, SessionProvider, renderSlot, sessionId: workId,
                     page: key, transfer: ['unknown', 'native'].includes(origin) ? composer.transfer : '', onTransferred: success => {
@@ -889,10 +895,11 @@ window.__ModuleLoader__.load({
                       : h('div', { className: 'quire-frame-state', role: loadError ? 'alert' : 'status' }, loadError || t('loading')),
                   ) : null,
                   selected && !selected.readOnly ? h('div', { className: 'quire-followup' },
-                    retry ? h('div', { className: 'quire-question-actions' },
+                     consentHint && (suggestion || editorOpen || retry) ? h('span', { id: consentHint, className: 'quire-card-meta' }, t('oneSendNotice')) : null,
+                     retry ? h('div', { className: 'quire-question-actions' },
                       h('p', { className: 'quire-question', tabIndex: 0 }, `${t('failedQuestion')}: ${retry.question}`),
-                      h('button', { type: 'button', className: 'quire-btn', disabled: !canSend,
-                        onClick: () => void sendFollowup(retry) }, t(origin === 'unknown' ? 'prepareQuestion' : 'retryQuestion')),
+                       h('button', { type: 'button', className: 'quire-btn', disabled: !canSend, 'aria-describedby': consentHint,
+                         onClick: () => void sendFollowup(retry, clickIntent) }, t(origin === 'unknown' ? 'confirmSend' : 'retryQuestion')),
                       h('button', { type: 'button', className: 'quire-btn', disabled: composer.sending,
                         onClick: () => editComposer({ failedSuggestion: null, error: '', transfer: '' }) }, t('dismiss')),
                     ) : null,
@@ -900,8 +907,8 @@ window.__ModuleLoader__.load({
                       h('p', { className: 'quire-question', 'aria-label': t('suggestion'), tabIndex: 0 }, suggestion.question),
                       labelFor(suggestion.context) ? h('span', { className: 'quire-card-meta' }, `${t('selected')}: ${labelFor(suggestion.context)}`) : null,
                       h('div', { className: 'quire-question-actions' },
-                        h('button', { type: 'button', className: 'quire-btn primary', disabled: !canSend || !!retry,
-                          onClick: () => void sendFollowup(suggestion) }, suggestAction),
+                         h('button', { type: 'button', className: 'quire-btn primary', disabled: !canSend || !!retry, 'aria-describedby': consentHint,
+                           onClick: () => void sendFollowup(suggestion, clickIntent) }, suggestAction),
                         h('button', { type: 'button', className: 'quire-btn', disabled: !canReference || composer.sending,
                           onClick: () => {
                             if (suggestion.id !== suggestionIds.current.get(key)) return
@@ -928,25 +935,30 @@ window.__ModuleLoader__.load({
                       placeholder: t('followUpPlaceholder'),
                       onChange: event => editComposer(editing ? { editingSuggestion: { ...editing, question: event.target.value } } : { draft: event.target.value }),
                       onFocus: keepVisible,
-                      enterKeyHint: 'send',
+                       enterKeyHint: origin === 'unknown' ? 'enter' : 'send',
                       onKeyDown: event => {
                         const composing = event.nativeEvent?.isComposing === true || event.nativeEvent?.keyCode === 229 || event.keyCode === 229
-                        if (event.key === 'Enter' && !event.shiftKey && !composing && (mobile || event.ctrlKey || event.metaKey)) {
+                         if (origin !== 'unknown' && event.key === 'Enter' && !event.shiftKey && !composing && (mobile || event.ctrlKey || event.metaKey)) {
                           event.preventDefault()
                           void sendFollowup(editing)
                         }
                       },
                     }) : null,
-                    (feedback || editorOpen) ? h('div', { className: 'quire-actions' },
-                      h('span', { className: composer.error ? 'quire-error' : 'quire-status', role: composer.error ? 'alert' : 'status' },
-                        feedback),
+                     (feedback || editorOpen) ? h('div', { className: 'quire-actions' },
+                       h('span', { className: composer.error ? 'quire-error' : 'quire-status', role: composer.error ? 'alert' : 'status' },
+                         feedback),
+                       composer.error && ['unknown', 'native'].includes(origin) && (composer.failedSuggestion || draft.trim()) ? h('button', {
+                         type: 'button', className: 'quire-btn', disabled: !canSend,
+                         onClick: () => void sendFollowup(composer.failedSuggestion || null, 'draft'),
+                       }, t('prepareQuestion')) : null,
                       editing ? h('button', { type: 'button', className: 'quire-btn', onClick: () => editComposer({ editingSuggestion: null }) }, t('cancelEdit')) : null,
                       editorOpen ? h('button', {
                         type: 'button',
-                        className: 'quire-btn primary',
-                        disabled: !canSend || !editorText.trim() || !!(editing && retry),
-                        onClick: () => void sendFollowup(editing),
-                      }, editing ? suggestAction : t(origin === 'unknown' ? 'prepareQuestion' : 'send')) : null,
+                         className: 'quire-btn primary',
+                         'aria-describedby': consentHint,
+                         disabled: !canSend || !editorText.trim() || !!(editing && retry),
+                         onClick: () => void sendFollowup(editing, clickIntent),
+                       }, editing ? suggestAction : t(origin === 'unknown' ? 'confirmSend' : 'send')) : null,
                     ) : null,
                   ) : null,
                 )
