@@ -172,8 +172,9 @@ Each row carries Quire's `origin` hint. Unselected rows report `unloaded`: the H
 
 `followup` needs an eligible destination, not a prior result. If supplied, `context` needs `resultId`; `selection` and `action` are optional. The Host constructs the reference from the stored workspace/session/result and title. For native origin, it dispatches under the session's normal permissions; for presentation origin it rechecks the live executor. For unknown origin it returns `native-draft` **without sending**: the user can explicitly append the reference to the owning native composer, review it and send there. Conflicting origin evidence or a missing destination fails rather than falling back to another session.
 
-`followup` supports `mode: "steer"` for a running session; the panel uses the
-default queue mode. The RPC requires successful owner admission by DSH; missing
+For a verified result reference, both direct sends and reviewed drafts ask the agent to publish the answer with `present_result` as a new artifact of the same session, unless the user wants text only or clarification is needed. This is a delivery request, not proof a page exists or permission to navigate. A message without a result reference is ordinary conversation.
+
+`followup` supports `mode: "steer"` for a running session; the panel uses the default queue mode. The RPC requires successful owner admission by DSH; missing
 verification stops dispatch. `.quire` is never served as a static directory.
 
 When a control offers to **prepare a draft**, it must call `prepareFollowup`, not `followup`. It has the same ownership, visibility, text and result-reference checks but no dispatch path; it rejects a presentation or blocked destination. A newer client talking to a Host without this endpoint surfaces the error and does not retry against `followup`.

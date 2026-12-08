@@ -126,6 +126,20 @@ test('revoked admission or replaced agent between verification and send stops di
   }
 })
 
+test('a restricted page follow-up requests a new artifact on the verified agent', async t => {
+  const f = await fixture(t)
+  await writeSessionOrigin(f.path, 's', 'presentation')
+  const { resultId } = await f.getTool().execute({ title: 'Comparison', html: '<p>Demo</p>' }, { agent: f.agent })
+  const delivered = []
+  f.agent.followup = message => delivered.push(message.content[0].text)
+  const response = await f.send('followup', { workspaceId: 'w', sessionId: 's', text: 'Explain the gap', context: { resultId } })
+  assert.equal(JSON.parse(response.text).result.value.accepted, true)
+  assert.equal(delivered.length, 1)
+  assert.match(delivered[0], /new Quire page by calling present_result/)
+  assert.match(delivered[0], /Comparison/)
+  assert.equal(f.calls.some(([kind]) => kind === 'controller-prompt'), false)
+})
+
 test('presentation follow-up on a resumed agent must obtain fresh restrictions', async t => {
   const f = await fixture(t)
   await writeSessionOrigin(f.path, 's', 'presentation')

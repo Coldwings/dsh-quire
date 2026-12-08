@@ -61,10 +61,11 @@ window.__ModuleLoader__.load({
         editorInSidebar: '此会话已在侧栏中打开。请在那里继续，或先关闭侧栏会话。',
         previous: '上一页', next: '下一页', idle: '空闲', tryAgain: '重试',
         chooseWork: '选择会话或成果，或发起一项新工作。',
-        suggestion: '建议追问', sendQuestion: '发送这条追问', prepareQuestion: '准备原生草稿', editQuestion: '编辑建议',
+        suggestion: '建议追问', sendQuestion: '发送这条追问', prepareQuestion: '给提问附上本页引用', editQuestion: '编辑建议',
         composeQuestion: '写追问', resumeDraft: '继续写草稿', hideEditor: '收起输入框', cancelEdit: '取消编辑',
         questionSent: '建议追问已发送。', retryQuestion: '重试此追问', failedQuestion: '未确认送达的追问', discard: '放弃这次重试', uncertain: '派发状态待核实',
-        reviewDraft: '带着引用到原生权限的对话中确认', readonlyPage: '此页可阅读；原会话目前不可继续。',
+        reviewDraft: '去对话中确认发送', readonlyPage: '此页可阅读；原会话目前不可继续。',
+        reviewHint: '尚未发送。发送后沿用该会话的工具和审批设置。',
         nativePermissions: '在 DSH 中打开（沿用原生权限）', consent: '继续此 DSH 会话（沿用原生权限）',
         unknownOrigin: '无法确认此会话原有的执行限制。继续前请确认使用当前 DSH 会话权限。',
         restrictedOrigin: '此会话的权限不适合嵌入原生编辑器。已有页面仍可阅读。',
@@ -111,10 +112,11 @@ window.__ModuleLoader__.load({
         editorInSidebar: 'This session is open in a sidebar. Continue there, or close that session tab first.',
         previous: 'Previous', next: 'Next', idle: 'Idle', tryAgain: 'Retry',
         chooseWork: 'Select a session or a result, or start new work.',
-        suggestion: 'Suggested question', sendQuestion: 'Send this question', prepareQuestion: 'Prepare native draft', editQuestion: 'Edit suggestion',
+        suggestion: 'Suggested question', sendQuestion: 'Send this question', prepareQuestion: 'Attach this page to the question', editQuestion: 'Edit suggestion',
         composeQuestion: 'Write a question', resumeDraft: 'Continue draft', hideEditor: 'Collapse editor', cancelEdit: 'Cancel edit',
         questionSent: 'Suggested question sent.', retryQuestion: 'Retry this question', failedQuestion: 'Delivery not confirmed', discard: 'Discard this retry', uncertain: 'Delivery unconfirmed',
-        reviewDraft: 'Review draft in conversation (native permissions)', readonlyPage: 'This page is readable; its session is not available to continue.',
+        reviewDraft: 'Review in conversation before sending', readonlyPage: 'This page is readable; its session is not available to continue.',
+        reviewHint: 'Not sent. Sending uses that conversation’s tools and approvals.',
         nativePermissions: 'Open in DSH (native permissions)', consent: 'Continue using this DSH session’s permissions',
         unknownOrigin: 'The original execution limits could not be confirmed. Confirm before using the current DSH session permissions.',
         restrictedOrigin: 'The native editor is not available for this session’s permissions. Published pages remain readable.',
@@ -325,7 +327,8 @@ window.__ModuleLoader__.load({
               const span = inputActions.captureInsertion()
               // Collapse a retained native editor selection: never replace a user's text/chips.
               onTransferred(inputActions.insertText('\n' + transfer, { ...span, start: span.end }))
-            } }, t('reviewDraft')) : null)
+            } }, t('reviewDraft')) : null,
+            transfer ? h('span', { className: 'quire-card-meta' }, t('reviewHint')) : null)
         }
         if (session.removed || session.openState === 'error' || retention?.retainedBy?.sidebarChat) {
           return h('div', { className: 'quire-empty' },
