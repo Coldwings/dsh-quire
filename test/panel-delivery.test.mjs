@@ -18,7 +18,7 @@ function stateFor({ workspaceId, offset, limit }) {
   return { workspaces, results, sessions, requests: [] }
 }
 
-async function mount({ page = stateFor, deferState = () => false, width = 1280 } = {}) {
+async function mount({ page = stateFor, deferState = () => false, width = 1280, mobile = width <= 760 } = {}) {
   let Panel, tree, cursor, dirty = true
   const slots = [], effects = [], pending = [], timers = new Set(), listeners = new Map()
   let stateCalls = 0
@@ -59,7 +59,7 @@ async function mount({ page = stateFor, deferState = () => false, width = 1280 }
   }
   const window = {
     __ModuleLoader__: { load: ({ factory }) => factory(() => react).apply(ctx) },
-    matchMedia: () => ({ matches: width <= 760, addEventListener() {}, removeEventListener() {} }),
+    matchMedia: () => ({ matches: mobile, addEventListener() {}, removeEventListener() {} }),
     addEventListener: (name, fn) => listeners.set(name, fn), removeEventListener: name => listeners.delete(name),
   }
   vm.runInNewContext(source, { window, Error, crypto: webcrypto, localStorage: { getItem: () => 'w1', setItem() {} },
@@ -87,10 +87,11 @@ async function mount({ page = stateFor, deferState = () => false, width = 1280 }
   assert.equal(pending.length, 0, 'opening the panel must not implicitly fetch a result')
   return {
     flush, pick, take,
+    button(label) { return pick('button', n => n.children.includes(label)).props },
     open(id) { pick('button', n => n.props.key === id).props.onClick(); render(); return take('result') },
     async workspace(id) { pick('select').props.onChange({ target: { value: id } }); render(); await flush() },
     draft() { return pick('textarea', n => n.props.placeholder === 'followUpPlaceholder').props },
-    send() { const button = pick('button', n => n.children.includes('send')); assert.equal(button.props.disabled, false); button.props.onClick(); render(); return take('followup') },
+    send() { const button = pick('button', n => n.children.includes('send')); assert.equal(button.props.disabled, false); button.props.onClick(); render(); return take('sendPageFollowup') },
     select(label) { this.message({ kind: 'select', label }) },
     message(payload) {
       const frame = pick('iframe').props.ref; frame.current ||= { contentWindow: {} }
@@ -197,18 +198,106 @@ test('moving between workspaces preserves both the unsent work text and its retr
   const b = run(); assert.equal(b.payload.workspaceId, 'w2'); assert.notEqual(b.payload.requestId, a.payload.requestId)
 })
 
-test('an iframe suggestion cannot steal focus, change a draft or send until the reader acts', async () => {
+test('sending the exact offered question requires a host click, not typing or replacing a draft', async () => {
   const p = await mount(); p.open('a').ok({ document: 'A' }); await p.flush()
   let focusCalls = 0
   p.draft().ref.current = { focus() { focusCalls++ } }
   p.select('original'); p.draft().onChange({ target: { value: 'My question' } })
   p.message({ kind: 'ask', question: 'A suggested question', data: { label: 'suggested selection' } })
   assert.equal(p.draft().value, 'My question'); assert.equal(focusCalls, 0); assert.equal(p.has('selected: original'), true)
-  assert.throws(() => p.take('followup'), /missing followup RPC/)
-  p.pick('button', n => n.children.some(s => typeof s === 'string' && s.includes('A suggested question'))).props.onClick()
-  assert.equal(p.draft().value, 'My question\nA suggested question'); assert.equal(p.has('selected: suggested selection'), true)
-  assert.throws(() => p.take('followup'), /missing followup RPC/)
-  assert.equal(p.send().payload.text, 'My question\nA suggested question')
+  assert.throws(() => p.take('sendPageFollowup'), /missing sendPageFollowup RPC/)
+  const confirm = p.button('sendQuestion'); confirm.onClick(); confirm.onClick()
+  const call = p.take('sendPageFollowup'); assert.throws(() => p.take('sendPageFollowup'), /missing sendPageFollowup RPC/)
+  assert.equal(call.payload.text, 'A suggested question'); assert.equal(call.payload.sessionId, 'w1-a')
+  assert.equal(call.payload.context.selection.label, 'suggested selection'); assert.equal(call.payload.context.resultId, 'a')
+  call.ok({ accepted: true }); await p.flush()
+  assert.equal(p.draft().value, 'My question'); assert.equal(p.has('selected: original'), true)
+  assert.equal(p.has('questionSent'), true); assert.equal(p.has('A suggested question'), false)
+})
+
+test('a new suggestion, or navigation to another result, cannot retarget a pending confirmation', async () => {
+  const p = await mount(); p.open('a').ok({ document: 'A' }); await p.flush()
+  p.select('south'); p.message({ kind: 'ask', question: 'first' }); const stale = p.button('sendQuestion')
+  p.message({ kind: 'ask', question: 'second' }); stale.onClick(); assert.throws(() => p.take('sendPageFollowup'))
+  p.select('north'); p.button('sendQuestion').onClick(); const send = p.take('sendPageFollowup')
+  assert.equal(send.payload.context.selection.label, 'south', 'capture context at suggestion time')
+  p.message({ kind: 'ask', question: 'third' }); p.open('b').ok({ document: 'B' }); await p.flush()
+  send.ok({ accepted: true }); await p.flush(); assert.equal(p.has('questionSent'), false)
+  p.open('a').ok({ document: 'A' }); await p.flush(); assert.equal(p.has('third'), true); assert.equal(p.has('questionSent'), false)
+})
+
+test('a failed suggestion keeps its original text and context when another suggestion arrived in flight', async () => {
+  const p = await mount(); p.open('a').ok({ document: 'A' }); await p.flush()
+  p.message({ kind: 'ask', question: 'first', data: { label: 'x' } }); p.button('sendQuestion').onClick(); const first = p.take('sendPageFollowup')
+  p.message({ kind: 'ask', question: 'second', data: { label: 'y' } }); first.fail(); await p.flush(); await p.poll()
+  assert.equal(p.has('second'), true); assert.equal(p.has('failedQuestion: first'), true)
+  assert.equal(p.button('sendQuestion').disabled, true); p.button('retryQuestion').onClick(); const retry = p.take('sendPageFollowup')
+  assert.equal(retry.payload.text, 'first'); assert.equal(retry.payload.context.selection.label, 'x')
+  retry.ok({ accepted: true }); await p.flush(); assert.equal(p.has('failedQuestion: first'), false); assert.equal(p.has('second'), true)
+  p.button('sendQuestion').onClick(); assert.equal(p.take('sendPageFollowup').payload.context.selection.label, 'y')
+})
+
+test('mobile keeps the free-text editor collapsed and edits a suggestion separately, including after a failure', async () => {
+  const p = await mount({ mobile: true }); p.open('a').ok({ document: 'A' }); await p.flush()
+  assert.throws(() => p.draft()); p.select('south'); assert.throws(() => p.take('sendPageFollowup'))
+  p.button('composeQuestion').onClick(); p.draft().onChange({ target: { value: 'untouched' } })
+  p.button('hideEditor').onClick(); assert.throws(() => p.draft())
+  p.message({ kind: 'ask', question: 'why?' }); assert.throws(() => p.draft()); p.button('editQuestion').onClick()
+  assert.equal(p.draft().value, 'why?'); p.draft().onChange({ target: { value: 'custom why?' } })
+  p.draft().onKeyDown({ key: 'Enter', nativeEvent: { isComposing: true }, preventDefault: assert.fail }); assert.throws(() => p.take('sendPageFollowup'))
+  p.draft().onKeyDown({ key: 'Enter', nativeEvent: { isComposing: false, keyCode: 229 }, preventDefault: assert.fail }); assert.throws(() => p.take('sendPageFollowup'))
+  p.message({ kind: 'ask', question: 'later?' }); assert.equal(p.draft().value, 'custom why?')
+  p.button('sendQuestion').onClick(); const send = p.take('sendPageFollowup'); assert.equal(send.payload.text, 'custom why?')
+  send.fail(); await p.flush(); await p.poll(); assert.equal(p.has('delivery failed'), true); assert.equal(p.draft().value, 'custom why?')
+  p.button('sendQuestion').onClick(); p.take('sendPageFollowup').ok({ accepted: true }); await p.flush()
+  assert.equal(p.has('later?'), true); assert.throws(() => p.draft()); p.button('resumeDraft').onClick()
+  assert.equal(p.draft().value, 'untouched'); assert.equal(p.has('selected: south'), true)
+})
+
+test('page sends confirm exactly the displayed originating session permissions, without navigating', async () => {
+  for (const origin of ['unknown', 'blocked', 'unloaded', 'presentation', 'native']) {
+    const p = await mount({ mobile: true, page: q => { const state = stateFor(q); return { ...state, sessions: state.sessions.map(s => ({ ...s, origin })) } } })
+    const readOnly = origin === 'native'
+    p.open('a').ok({ document: 'A', readOnly }); await p.flush(); p.message({ kind: 'ask', question: 'why?' })
+    if (readOnly) { assert.throws(() => p.button('sendQuestion')); continue }
+    const button = p.button(origin === 'unknown' ? 'confirmSend' : 'sendQuestion')
+    if (origin === 'blocked' || origin === 'unloaded') { assert.equal(button.disabled, true); button.onClick(); assert.throws(() => p.take('sendPageFollowup')); continue }
+    assert.equal(p.has('oneSendNotice'), origin === 'unknown')
+    assert.throws(() => p.take('sendPageFollowup'), 'selecting a suggestion cannot consent or send')
+    button.onClick(); const call = p.take('sendPageFollowup'); assert.equal(call.payload.sessionId, 'w1-a')
+    assert.equal(call.payload.expectedOrigin, origin)
+    assert.equal(call.payload.confirmCurrentPermissions, origin === 'unknown' ? true : undefined)
+    assert.throws(() => p.take('followup')); assert.throws(() => p.take('prepareFollowup'))
+    call.ok({ accepted: true }); await p.flush(); assert.equal(p.has('questionSent'), true)
+    assert.equal(p.pick('iframe').props.srcDoc, 'A')
+  }
+})
+
+test('unknown origin never silently retries or prepares a draft after a failed confirmation', async () => {
+  const p = await mount({ mobile: true, page: q => { const state = stateFor(q); return { ...state, sessions: state.sessions.map(s => ({ ...s, origin: 'unknown' })) } } })
+  p.open('a').ok({ document: 'A' }); await p.flush(); p.button('composeQuestion').onClick()
+  p.draft().onChange({ target: { value: 'why?' } })
+  p.draft().onKeyDown({ key: 'Enter', nativeEvent: { isComposing: false }, preventDefault: assert.fail })
+  assert.throws(() => p.take('sendPageFollowup'))
+  p.button('confirmSend').onClick(); const attempted = p.take('sendPageFollowup'); attempted.fail(); await p.flush(); await p.poll()
+  assert.equal(p.draft().value, 'why?'); assert.equal(p.pick('iframe').props.srcDoc, 'A')
+  for (const name of ['sendPageFollowup', 'prepareFollowup', 'followup']) assert.throws(() => p.take(name))
+  p.button('prepareQuestion').onClick(); const fallback = p.take('prepareFollowup')
+  assert.equal(fallback.payload.confirmCurrentPermissions, undefined)
+  fallback.ok({ delivery: 'native-draft', sessionId: 'w1-a', text: 'why? + reference' }); await p.flush()
+  assert.equal(p.has('sent'), false); assert.equal(p.draft().value, 'why?'); assert.equal(p.pick('iframe').props.srcDoc, 'A')
+})
+
+test('polling a newer page offers a visible mobile action but never replaces the page or draft being read', async () => {
+  let latest = null
+  const p = await mount({ mobile: true, page: q => ({ ...stateFor(q), latestSessionResult: latest }) })
+  p.open('a').ok({ document: 'original page' }); await p.flush()
+  p.button('composeQuestion').onClick(); p.draft().onChange({ target: { value: 'half a draft' } })
+  latest = { ...records[0], id: 'revision', title: 'Revision' }; await p.poll()
+  assert.equal(p.pick('iframe').props.srcDoc, 'original page'); assert.equal(p.draft().value, 'half a draft')
+  assert.throws(() => p.take('result')); p.button('openNewPage · Revision').onClick()
+  const read = p.take('result'); assert.equal(read.payload.resultId, 'revision'); read.ok({ document: 'new page' }); await p.flush()
+  assert.equal(p.pick('iframe').props.srcDoc, 'new page')
 })
 
 test('workspace counts are independent of rows and a late page cannot replace a newer workspace selection', async () => {

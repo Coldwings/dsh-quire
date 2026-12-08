@@ -78,7 +78,9 @@ Every message is posted to the parent as `{ source: "quire", kind, ... }`. The
 parent accepts it only when `event.source` is the current result iframe. The
 bridge cannot call tools, mutate a session, read the parent, or persist data.
 
-`host.select` and `host.action` prepare context. `host.ask` offers a suggestion; only an explicit user action appends it to the draft and focuses the composer. None of these messages sends a prompt. When the user sends a page reference, the Host verifies the workspace, session and result against the index and uses the stored title. Reading an older result neither forks the session nor rewinds its history.
+`host.select` and `host.action` prepare context, not questions. `host.ask` offers a complete question in the **host panel**; it neither inserts text nor focuses the editor. The suggestion captures the supplied data (or selection at suggestion time). Sending or editing it does not replace the free-text draft. The host panel confirms the send in place; a click inside generated HTML never sends. See [ADR-0013](./adr/0013-confirm-page-followups-in-place.md).
+
+When the user sends a page reference, the Host verifies the workspace, session and result against the index and uses the stored title. Reading an older result neither forks the session nor rewinds its history.
 
 In the panel, the workspace/result pair owns the displayed document, draft,
 selection, and follow-up feedback. Changing pages cannot retarget a pending
@@ -143,7 +145,7 @@ Each workspace owns:
 Session-origin records under `.quire/session-origins/` survive index trimming.
 Each file is keyed by the SHA-256 of the session ID and records its exact ID and
 origin (`presentation` or `native`); conflicting or malformed markers are not
-silently replaced. `startWork` records `native`; `create` records `presentation`. Quire needs a known origin to dispatch a follow-up and reconfirms the exact live agent for presentation-only messages. An unknown origin permits a native-draft handoff, not automatic dispatch.
+silently replaced. `startWork` records `native`; `create` records `presentation`. Quire reconfirms the exact live agent for presentation-only messages. An unknown origin never authorizes automatic dispatch.
 
 ## Host RPC
 
@@ -157,6 +159,8 @@ client-request envelope carries an `rpcId`; the server-response envelope carries
 | `create` | `{ workspaceId, text, requestId }` | `{ sessionId, delivery: "accepted", warning? }` |
 | `startWork` | `{ workspaceId, text, requestId }` | `{ sessionId, delivery: "accepted", warning? }` |
 | `followup` | `{ workspaceId, sessionId, text, context?, mode? }` | `{ accepted: true }` or `{ delivery: "native-draft", sessionId, text }` |
+| `prepareFollowup` | `{ workspaceId, sessionId, text, context? }` | `{ delivery: "native-draft", sessionId, text }` only; never dispatches |
+| `sendPageFollowup` | `{ workspaceId, sessionId, text, context: { resultId, selection?, action? }, expectedOrigin, confirmCurrentPermissions? }` | `{ accepted: true }` only on dispatch |
 | `result` | `{ workspaceId, resultId }` | `{ document }` |
 
 `create`, `startWork` and `followup` accept 1–18,000 characters of trimmed request text. `startWork` queues the user's text in an ordinary session; `create` keeps the legacy presentation-only gate. The two intents have distinct receipt digests and must never be translated into one another.
@@ -169,9 +173,14 @@ Each row carries Quire's `origin` hint. Unselected rows report `unloaded`: the H
 
 `followup` needs an eligible destination, not a prior result. If supplied, `context` needs `resultId`; `selection` and `action` are optional. The Host constructs the reference from the stored workspace/session/result and title. For native origin, it dispatches under the session's normal permissions; for presentation origin it rechecks the live executor. For unknown origin it returns `native-draft` **without sending**: the user can explicitly append the reference to the owning native composer, review it and send there. Conflicting origin evidence or a missing destination fails rather than falling back to another session.
 
-`followup` supports `mode: "steer"` for a running session; the panel uses the
-default queue mode. The RPC requires successful owner admission by DSH; missing
+For a verified result reference, both direct sends and reviewed drafts ask the agent to publish the answer with `present_result` as a new artifact of the same session, unless the user wants text only or clarification is needed. This is a delivery request, not proof a page exists or permission to navigate. A message without a result reference is ordinary conversation.
+
+`followup` supports `mode: "steer"` for a running session; the panel uses the default queue mode. The RPC requires successful owner admission by DSH; missing
 verification stops dispatch. `.quire` is never served as a static directory.
+
+When a control offers to **prepare a draft**, it must call `prepareFollowup`, not `followup`. It has the same ownership, visibility, text and result-reference checks but no dispatch path; it rejects a presentation or blocked destination. A newer client talking to a Host without this endpoint surfaces the error and does not retry against `followup`.
+
+The in-page Send control uses `sendPageFollowup`. The Host compares the presented origin with current evidence. For `unknown`, the user must explicitly confirm the current conversation permissions for that message (`confirmCurrentPermissions: true`); this is not an approval for future sends or tools. Reject changed or unavailable authority instead of retargeting. A client must never fall back to another dispatch method if the check fails.
 
 ## Compatibility
 

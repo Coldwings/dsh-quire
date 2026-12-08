@@ -82,7 +82,7 @@ Scope the native composer to the selected session. A presentation or blocked ori
   of requests. `create` writes a presentation marker and `startWork` writes a native marker before dispatch. When a newly observed, empty, non-fork DSH session first publishes,
   an unmarked session is recorded as native. Such sessions use ordinary DSH
   approval and tools; they are not restricted by Quire. A retained legacy
-  presentation request is positive evidence of presentation origin. If provenance is unknown (e.g. an old session with no marker and a trimmed index), `followup` may return text for a native draft, **not** a delivery receipt. Only the user can transfer it to the owning conversation and send it using native controls. Conflicting evidence blocks the Quire send.
+  presentation request is positive evidence of presentation origin. If provenance is unknown (e.g. an old session with no marker and a trimmed index), the legacy `followup` may return text for a native draft, **not** a delivery receipt. The in-page `sendPageFollowup` action instead requires explicit consent for that message under the session's current DSH permissions, verifies the cited result and rechecks session membership and origin. This does not mark the session native or approve tools. Conflicting evidence blocks the Quire send. See [ADR-0013](./adr/0013-confirm-page-followups-in-place.md).
 
 The session still inherits the profile's model and approval policy. If the
 profile asks for approval, a restricted task may still stall; the session remains
