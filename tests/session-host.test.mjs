@@ -206,6 +206,12 @@ test('explicit page sends can use current permissions once without elevating an 
   f.archivedSessionIds.push('old')
   assert.equal((await send({ expectedOrigin: 'native' })).ok, false)
   assert.equal(f.prompts.length, 2)
+  f.archivedSessionIds.pop()
+  let attempts = 0
+  f.ctx.sessionController.prompt = async () => { attempts++; return {} }
+  const unacknowledged = await send({ expectedOrigin: 'native' })
+  assert.equal(unacknowledged.ok, false); assert.match(unacknowledged.error.message, /not confirmed/)
+  assert.equal(attempts, 1)
 })
 
 test('delivery rechecks legacy evidence recorded while opening the session', async t => {

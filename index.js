@@ -625,12 +625,13 @@ export function apply(ctx) {
     // Use normal Harness dispatch without writing provenance or changing policy.
     if (!pageAgent) await workspaceAgent(workspace, sessionId)
     requireMember(workspace, sessionId, signal)
-    await ctx.sessionController.prompt({
+    const acknowledgement = await ctx.sessionController.prompt({
       requestId: randomUUID(),
       sessionId,
       mode,
       content: [{ type: 'text', text: message }],
     }, AbortSignal.any([signal, AbortSignal.timeout(30_000)]))
+    if (pageSend && acknowledgement?.accepted !== true) throw new Error('Delivery not confirmed. Check the conversation before retrying.')
     return { accepted: true }
   }
 
