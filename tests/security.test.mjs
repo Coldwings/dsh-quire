@@ -137,6 +137,12 @@ test('a restricted page follow-up requests a new artifact on the verified agent'
   assert.equal(delivered.length, 1)
   assert.match(delivered[0], /new Quire page by calling present_result/)
   assert.match(delivered[0], /Comparison/)
+  const payload = { workspaceId: 'w', sessionId: 's', text: 'Show a breakdown', context: { resultId } }
+  const stale = await f.send('sendPageFollowup', { ...payload, expectedOrigin: 'unknown', confirmCurrentPermissions: true })
+  assert.equal(JSON.parse(stale.text).result.ok, false)
+  const inline = await f.send('sendPageFollowup', { ...payload, expectedOrigin: 'presentation' })
+  assert.equal(JSON.parse(inline.text).result.value.accepted, true)
+  assert.equal(delivered.length, 2)
   assert.equal(f.calls.some(([kind]) => kind === 'controller-prompt'), false)
 })
 

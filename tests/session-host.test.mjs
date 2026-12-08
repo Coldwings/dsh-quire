@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { apply } from './helpers/load-host.mjs'
-import { writeSessionOrigin } from '../session-origin.js'
+import { readSessionOrigin, writeSessionOrigin } from '../session-origin.js'
 
 // The host surface is real; DSH services are substituted so tests never start
 // a model, change a session permission, or touch an installed profile.
@@ -15,24 +15,25 @@ async function fixture(t) {
   const workspaces = ['A', 'B'].map(id => ({ id, title: id, path: join(root, id),
     headers: [], getSessionHeaders() { return this.headers },
   }))
-  const sessions = [], prompts = [], archivedSessionIds = []
+  const sessions = [], prompts = [], archivedSessionIds = [], agents = new Map()
   function add(sessionId, workspaceId, extra) {
     const workspace = workspaces.find(w => w.id === workspaceId)
     workspace.headers.push({ id: sessionId, ...extra })
     sessions.push({ sessionId, cwd: workspace.path, projections: { values: { title: `Title ${sessionId}` } }, ...extra })
+    agents.set(sessionId, { id: sessionId, session: { header: { cwd: workspace.path } } })
   }
   let route, allocations = 0
   const ctx = {
     connection: { admit: () => ({ peer: { principal: { kind: 'owner' }, signal: new AbortController().signal } }) },
     webServer: { register(r) { route = r; return () => {} } }, tools: { register() {} }, effect: fn => fn(),
-    on() {}, agents: { get: () => undefined },
+    on() {}, agents,
     workspaceRegistry: { get: id => workspaces.find(w => w.id === id), list: () => workspaces, archivedSessionIds,
       resolveByPath: path => workspaces.find(w => w.path === path) },
     sessionController: { list: () => ({ items: sessions }),
       create({ workspaceId }) { const sessionId = `new-${++allocations}`; add(sessionId, workspaceId); return { sessionId } },
       prompt(req) { prompts.push(req); return { accepted: true } },
       // No tools/authority mutation surface: ordinary work only verifies binding.
-      resolveAgent(id) { const row = sessions.find(item => item.sessionId === id); return { agent: { id, session: { header: { cwd: row?.cwd } } } } },
+      resolveAgent(id) { return { agent: agents.get(id) } },
     },
   }
   apply(ctx)
@@ -174,4 +175,55 @@ test('session detached during live lookup is not sent a native follow-up', async
   const result = await f.call('followup', { workspaceId: 'A', sessionId: 'mine', text: 'Continue' })
   assert.equal(result.ok, false); assert.match(result.error.message, /no longer available/)
   assert.deepEqual(f.prompts, [])
+})
+
+test('explicit page sends can use current permissions once without elevating an unknown session', async t => {
+  const f = await fixture(t)
+  f.add('old', 'A'); f.add('other', 'A')
+  const dir = join(f.root, 'A', '.quire'); await mkdir(dir, { recursive: true })
+  const page = { id: 'page', sessionId: 'old', workspaceId: 'A', title: 'Original', file: 'page.html', createdAt: 0 }
+  await writeFile(join(dir, 'index.json'), JSON.stringify({ version: 1, results: [page, { ...page, id: 'copy', workspaceId: 'B' }], requests: [] }))
+  const base = { workspaceId: 'A', sessionId: 'old', text: 'Compare the stores', expectedOrigin: 'unknown',
+    context: { resultId: 'page', selection: { label: 'East' } }, confirmCurrentPermissions: true }
+  const send = patch => f.call('sendPageFollowup', { ...base, ...patch })
+  for (const patch of [{ confirmCurrentPermissions: false }, { confirmCurrentPermissions: 'true' }, { expectedOrigin: 'blocked' },
+    { expectedOrigin: 'native' }, { context: undefined }, { context: { resultId: 'copy' } }, { workspaceId: 'B' }, { sessionId: 'other' }]) {
+    assert.equal((await send(patch)).ok, false)
+  }
+  assert.deepEqual(f.prompts, [])
+  assert.deepEqual((await send({})).value, { accepted: true })
+  assert.equal(f.prompts.length, 1); assert.equal(f.prompts[0].sessionId, 'old'); assert.equal(f.prompts[0].mode, 'queue')
+  assert.match(f.prompts[0].content[0].text, /new Quire page by calling present_result/)
+  assert.match(f.prompts[0].content[0].text, /East/)
+  assert.equal(await readSessionOrigin(f.workspaces[0].path, 'old'), undefined)
+  assert.equal((await send({ confirmCurrentPermissions: undefined })).ok, false)
+  for (const method of ['followup','prepareFollowup']) assert.equal((await f.call(method, base)).value.delivery, 'native-draft')
+  assert.equal(f.prompts.length, 1)
+
+  await writeSessionOrigin(f.workspaces[0].path, 'old', 'native')
+  assert.equal((await send({})).ok, false, 'a confirmed preview cannot adopt a newly discovered origin')
+  assert.deepEqual((await send({ expectedOrigin: 'native', confirmCurrentPermissions: undefined })).value, { accepted: true })
+  f.archivedSessionIds.push('old')
+  assert.equal((await send({ expectedOrigin: 'native' })).ok, false)
+  assert.equal(f.prompts.length, 2)
+})
+
+test('delivery rechecks legacy evidence recorded while opening the session', async t => {
+  const f = await fixture(t)
+  f.add('old', 'A')
+  const dir = join(f.root, 'A', '.quire'); await mkdir(dir, { recursive: true })
+  const page = { id: 'old-result', sessionId: 'old', workspaceId: 'A', title: 'Old page', file: 'old.html', createdAt: 0 }
+  const path = join(dir, 'index.json')
+  const write = requests => writeFile(path, JSON.stringify({ version: 1, results: [page], requests }))
+  await write([])
+  const lookup = f.ctx.sessionController.resolveAgent
+  f.ctx.sessionController.resolveAgent = async id => {
+    await write([{ id: 'legacy-request', sessionId: id, text: 'Old request', createdAt: 0 }])
+    return lookup(id)
+  }
+  const response = await f.call('sendPageFollowup', { workspaceId: 'A', sessionId: 'old', text: 'More',
+    expectedOrigin: 'unknown', confirmCurrentPermissions: true, context: { resultId: page.id } })
+  assert.equal(response.ok, false); assert.match(response.error.message, /permissions changed/)
+  assert.deepEqual(f.prompts, [])
+  assert.equal(await readSessionOrigin(f.workspaces[0].path, 'old'), undefined)
 })

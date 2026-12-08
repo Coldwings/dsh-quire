@@ -557,47 +557,73 @@ export function apply(ctx) {
     return mode === 'steer' ? agent.steer(message) : agent.followup(message)
   }
 
-  async function followup(payload, signal, prepareOnly = false) {
+  async function followup(payload, signal, operation = 'followup') {
+    const pageSend = operation === 'sendPageFollowup'
     const sessionId = typeof payload?.sessionId === 'string' ? payload.sessionId : ''
     const text = typeof payload?.text === 'string' ? payload.text.trim() : ''
-    const mode = payload?.mode === 'steer' ? 'steer' : 'queue'
+    const mode = !pageSend && payload?.mode === 'steer' ? 'steer' : 'queue'
     if (sessionId.length === 0) throw new Error('sessionId is required')
     if (text.length === 0 || text.length > MAX_PROMPT) throw new Error(`follow-up text must be 1-${MAX_PROMPT} characters`)
+    if (pageSend && (typeof payload.context?.resultId !== 'string' || !payload.context.resultId ||
+        !['unknown', 'native', 'presentation'].includes(payload.expectedOrigin))) {
+      throw new Error('Review the page and its session before sending.')
+    }
+    if (pageSend && payload.expectedOrigin === 'unknown' && payload.confirmCurrentPermissions !== true) {
+      throw new Error('Confirm using this session’s current Harness tools and approvals for this question.')
+    }
     const workspace = typeof payload?.workspaceId === 'string' && ctx.workspaceRegistry.get(payload.workspaceId)
     if (!workspace || !(await listWork(workspace.id, signal)).some(row => row.sessionId === sessionId)) {
       throw new Error('Select a visible session in this workspace before sending. Refresh older panels.')
     }
-    const index = await readIndex(workspace.path)
-    let context
-    if (payload.context != null) {
+    function resultContext(index) {
+      if (payload.context == null) return undefined
       const ref = payload.context.resultId
       const record = index.results.find(item => item.workspaceId === workspace.id && item.sessionId === sessionId && item.id === ref)
       if (!record) throw new Error('Referenced result is not in this workspace and session.')
-      context = { workspaceId: workspace.id, sessionId, resultId: record.id, title: record.title,
+      return { workspaceId: workspace.id, sessionId, resultId: record.id, title: record.title,
         selection: payload.context.selection, action: payload.context.action }
     }
+    const index = await readIndex(workspace.path)
+    let context = resultContext(index)
+    let origin = await originFor(workspace, sessionId, index)
+    let pageAgent
+    if (pageSend) {
+      const changed = () => new Error('Session or permissions changed. Review the destination again before sending.')
+      if (origin !== payload.expectedOrigin) throw changed()
+      // Do not wake a session for an invalid citation or an unconfirmed send.
+      // Resolution can suspend while DSH reopens a session; validate the
+      // stored evidence again before selecting its actual delivery policy.
+      pageAgent = await workspaceAgent(workspace, sessionId)
+      const latest = await readIndex(workspace.path)
+      context = resultContext(latest)
+      origin = await originFor(workspace, sessionId, latest)
+      requireMember(workspace, sessionId, signal)
+      if (ctx.agents.get(sessionId) !== pageAgent || origin !== payload.expectedOrigin) throw changed()
+    }
     const message = buildFollowupPrompt(text, context)
-    const origin = await originFor(workspace, sessionId, index)
-    if (prepareOnly) {
+    if (operation === 'prepareFollowup') {
       requireMember(workspace, sessionId, signal)
       if (origin !== 'unknown' && origin !== 'native') throw new Error('The session permissions changed. Review this session before continuing.')
       return { delivery: 'native-draft', sessionId, text: message }
     }
     if (origin === 'presentation') {
-      const resolvedAgent = await workspaceAgent(workspace, sessionId)
+      const resolvedAgent = pageAgent ?? await workspaceAgent(workspace, sessionId)
       await writeSessionOrigin(workspace.path, sessionId, origin)
       const agent = confirmPresentationAgent(sessionId, resolvedAgent)
       requireMember(workspace, sessionId, signal)
       await dispatchPresentation(agent, message, randomUUID(), mode, signal)
       return { accepted: true }
     }
-    if (origin !== 'native') {
+    if (origin !== 'native' && !pageSend) {
       // This may be an old restricted session. Do not dispatch, elevate, or
       // mutate its draft. The client may offer an explicit native hand-off.
       requireMember(workspace, sessionId, signal)
       return { delivery: 'native-draft', sessionId, text: message }
     }
-    await workspaceAgent(workspace, sessionId)
+    // An unknown origin remains unknown. Only the pageSend branch above can
+    // reach here for it, with explicit per-message permission confirmation.
+    // Use normal Harness dispatch without writing provenance or changing policy.
+    if (!pageAgent) await workspaceAgent(workspace, sessionId)
     requireMember(workspace, sessionId, signal)
     await ctx.sessionController.prompt({
       requestId: randomUUID(),
@@ -627,7 +653,7 @@ export function apply(ctx) {
     if (endpoint === 'create') return createRequest(payload, signal)
     if (endpoint === 'startWork') return startWork(payload, signal)
     if (endpoint === 'followup') return followup(payload, signal)
-    if (endpoint === 'prepareFollowup') return followup(payload, signal, true)
+    if (endpoint === 'prepareFollowup' || endpoint === 'sendPageFollowup') return followup(payload, signal, endpoint)
     if (endpoint === 'result') return result(payload)
     throw new Error(`unknown endpoint ${endpoint}`)
   }
