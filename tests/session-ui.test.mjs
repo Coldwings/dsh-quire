@@ -70,6 +70,20 @@ test('native draft handoff only on explicit click, collapses selection and never
   assert.deepEqual(inserted, { text: '\nquestion + old result reference', start: 4, end: 4, draftRev: 8 }); assert.equal(done, true)
 })
 
+test('mobile pending input adds an accessible activity indicator, not another navigation row', () => {
+  const { render, pending } = setup()
+  const props = { mobile: true, page: 'old', onConversation() { assert.fail('no unsolicited navigation') } }
+  const initial = render(props).children[0]
+  assert.equal(initial.props.role, 'status'); assert.equal(initial.props.id, 'quire-chat-activity'); assert.equal(initial.children[0], '')
+  assert.ok(!initial.props.className.includes('quire-mobile-activity'))
+  pending.set('B', { key: '42' })
+  const tree = render(props)
+  assert.equal(tree.props.className, 'quire-sr-only'); assert.equal(tree.children[0].props.role, 'status')
+  assert.ok(tree.children[0].props.className.includes('quire-mobile-activity'))
+  assert.equal(tree.children[0].type, 'span'); assert.equal(tree.children[0].props.id, 'quire-chat-activity')
+  assert.equal(tree.children[0].children[0], 'needsInput')
+})
+
 test('do not mount a duplicate editable root while same session is held in native sidebar chat', () => {
   const { render, components } = setup()
   assert.equal(render({ useSessionRetainInfo: () => ({ retainedBy: { sidebarChat: 1 } }) }).children[0].children[0], 'editorInSidebar')
