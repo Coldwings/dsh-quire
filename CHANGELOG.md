@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Send a complete page-suggested question from its host preview, or edit it separately without overwriting an unsent draft. On phones the free-text editor opens on demand.
+- Keep page follow-ups on the result, including eligible older sessions after explicit confirmation of the destination's current permissions. Opening the next page is the reader's choice.
 - Fix a transport 503 observed on an authenticated reverse-proxy deployment by consuming the owner peer supplied by DSH WebServer.
 - Start or resume a workspace conversation in Quire, answer questions before a page exists, and refer to an older page without rewinding its owning session. New pages and pending input do not take the reader away from the current view.
 - Separate ordinary session work from the verified, presentation-only legacy `create` API. The Host requires a live owner peer; a result page can suggest context, not run tools or grant approvals.

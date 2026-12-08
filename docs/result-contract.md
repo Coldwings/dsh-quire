@@ -78,7 +78,7 @@ Every message is posted to the parent as `{ source: "quire", kind, ... }`. The
 parent accepts it only when `event.source` is the current result iframe. The
 bridge cannot call tools, mutate a session, read the parent, or persist data.
 
-`host.select` and `host.action` prepare context, not questions. `host.ask` offers a complete question in the **host panel**; it neither inserts text nor focuses the editor. The displayed suggestion captures the supplied data (or the selection at suggestion time). The reader may send that question directly or edit a separate copy. Either choice preserves the existing free-text draft and its selection. A click inside generated HTML never sends a prompt. When origin is unknown, the action prepares a native draft for explicit review rather than sending. See [ADR-0012](./adr/0012-offer-questions-without-overwriting-drafts.md).
+`host.select` and `host.action` prepare context, not questions. `host.ask` offers a complete question in the **host panel**; it neither inserts text nor focuses the editor. The suggestion captures the supplied data (or selection at suggestion time). Sending or editing it does not replace the free-text draft. The host panel confirms the send in place; a click inside generated HTML never sends. See [ADR-0013](./adr/0013-confirm-page-followups-in-place.md).
 
 When the user sends a page reference, the Host verifies the workspace, session and result against the index and uses the stored title. Reading an older result neither forks the session nor rewinds its history.
 
@@ -145,7 +145,7 @@ Each workspace owns:
 Session-origin records under `.quire/session-origins/` survive index trimming.
 Each file is keyed by the SHA-256 of the session ID and records its exact ID and
 origin (`presentation` or `native`); conflicting or malformed markers are not
-silently replaced. `startWork` records `native`; `create` records `presentation`. Quire needs a known origin to dispatch a follow-up and reconfirms the exact live agent for presentation-only messages. An unknown origin permits a native-draft handoff, not automatic dispatch.
+silently replaced. `startWork` records `native`; `create` records `presentation`. Quire reconfirms the exact live agent for presentation-only messages. An unknown origin never authorizes automatic dispatch.
 
 ## Host RPC
 
@@ -160,6 +160,7 @@ client-request envelope carries an `rpcId`; the server-response envelope carries
 | `startWork` | `{ workspaceId, text, requestId }` | `{ sessionId, delivery: "accepted", warning? }` |
 | `followup` | `{ workspaceId, sessionId, text, context?, mode? }` | `{ accepted: true }` or `{ delivery: "native-draft", sessionId, text }` |
 | `prepareFollowup` | `{ workspaceId, sessionId, text, context? }` | `{ delivery: "native-draft", sessionId, text }` only; never dispatches |
+| `sendPageFollowup` | `{ workspaceId, sessionId, text, context: { resultId, selection?, action? }, expectedOrigin, confirmCurrentPermissions? }` | `{ accepted: true }` only on dispatch |
 | `result` | `{ workspaceId, resultId }` | `{ document }` |
 
 `create`, `startWork` and `followup` accept 1–18,000 characters of trimmed request text. `startWork` queues the user's text in an ordinary session; `create` keeps the legacy presentation-only gate. The two intents have distinct receipt digests and must never be translated into one another.
@@ -178,6 +179,8 @@ For a verified result reference, both direct sends and reviewed drafts ask the a
 verification stops dispatch. `.quire` is never served as a static directory.
 
 When a control offers to **prepare a draft**, it must call `prepareFollowup`, not `followup`. It has the same ownership, visibility, text and result-reference checks but no dispatch path; it rejects a presentation or blocked destination. A newer client talking to a Host without this endpoint surfaces the error and does not retry against `followup`.
+
+The in-page Send control uses `sendPageFollowup`. The Host compares the presented origin with current evidence. For `unknown`, the user must explicitly confirm the current conversation permissions for that message (`confirmCurrentPermissions: true`); this is not an approval for future sends or tools. Reject changed or unavailable authority instead of retargeting. A client must never fall back to another dispatch method if the check fails.
 
 ## Compatibility
 

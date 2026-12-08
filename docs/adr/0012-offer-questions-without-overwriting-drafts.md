@@ -1,6 +1,6 @@
 # ADR-0012: Offer complete questions without overwriting drafts
 
-- Status: accepted
+- Status: superseded by ADR-0013
 - Date: 2026-12-07
 - Supersedes: none
 - Binds: result bridge guidance, page follow-up controls, result contract
